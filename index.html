@@ -2469,8 +2469,17 @@ var qrcode = function() {
         /* ===== Panduan Pengguna (banner, tombol mengambang, jendela) ===== */
         .guide-wrap { padding: 0 1rem .75rem; max-width: 64rem; margin: 0 auto; width: 100%; position: relative; z-index: 20; }
         .guide-banner { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: .85rem; padding: .9rem 1rem; border-radius: 1.25rem; color: #fff;
-            background: linear-gradient(110deg, #b91c1c 0%, #dc2626 25%, #f59e0b 45%, #dc2626 60%, #7f1d1d 100%); background-size: 250% 100%;
-            border: 2px solid #fde68a; animation: gb-shine 3.2s linear infinite, gb-glow 1.4s ease-in-out infinite; position: relative; overflow: hidden; }
+            background: linear-gradient(110deg, #b91c1c 0%, #dc2626 35%, #ea580c 55%, #b91c1c 80%, #7f1d1d 100%);
+            border: 2px solid #fde68a; box-shadow: 0 8px 22px -8px rgba(220,38,38,.75); position: relative; isolation: isolate; }
+        /* Cahaya berdenyut: lapisan terpisah, hanya opacity + scale yang dianimasikan */
+        .guide-banner::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; z-index: -1; pointer-events: none;
+            box-shadow: 0 0 0 6px rgba(250,204,21,.55), 0 10px 30px -6px rgba(245,158,11,.95); opacity: 0; animation: gb-glow 1.4s ease-in-out infinite; will-change: opacity, transform; }
+        /* Kilau bergerak: pita terang digeser dengan transform di dalam lapisan yang terpotong */
+        .guide-banner .gb-fx { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; }
+        .guide-banner .gb-fx::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%;
+            background: linear-gradient(100deg, transparent 0%, rgba(253,224,71,.0) 15%, rgba(253,224,71,.45) 50%, rgba(253,224,71,0) 85%, transparent 100%);
+            transform: translateX(-120%); animation: gb-shine 3.2s linear infinite; will-change: transform; }
+        .guide-banner > :not(.gb-fx) { position: relative; z-index: 1; }
         .guide-banner:hover { filter: brightness(1.08); }
         .guide-banner:focus-visible { outline: 3px solid #facc15; outline-offset: 3px; }
         .guide-banner .gb-ic { flex: none; width: 3rem; height: 3rem; border-radius: 1rem; display: grid; place-items: center; font-size: 1.7rem; background: rgba(255,255,255,.2); animation: gb-bounce 1.2s ease-in-out infinite; }
@@ -2480,14 +2489,17 @@ var qrcode = function() {
         .guide-banner .gb-new { display: inline-block; margin-left: .35rem; padding: .1rem .45rem; border-radius: 999px; font-size: .6rem; font-weight: 900; letter-spacing: .08em; vertical-align: middle;
             background: #facc15; color: #7f1d1d; animation: gb-blink 1s steps(2, start) infinite; }
         .guide-banner .gb-go { flex: none; padding: .55rem .8rem; border-radius: .85rem; background: #fff; color: #b91c1c; font-size: .75rem; font-weight: 900; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
-        @keyframes gb-shine { to { background-position: -250% 0; } }
-        @keyframes gb-glow { 0%,100% { box-shadow: 0 8px 22px -8px rgba(220,38,38,.75), 0 0 0 0 rgba(250,204,21,.7); } 50% { box-shadow: 0 8px 26px -6px rgba(245,158,11,.9), 0 0 0 7px rgba(250,204,21,0); } }
+        @keyframes gb-shine { to { transform: translateX(260%); } }
+        @keyframes gb-glow { 0%,100% { opacity: 0; transform: scale(1); } 50% { opacity: 1; transform: scale(1.01); } }
         @keyframes gb-bounce { 0%,100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-5px) rotate(-8deg); } 60% { transform: translateY(0) rotate(6deg); } }
         @keyframes gb-blink { to { visibility: hidden; } }
         #guideFab { position: fixed; right: 1rem; bottom: 4.2rem; z-index: 7900; border: 2px solid #fde68a; cursor: pointer; display: flex; align-items: center; gap: .4rem; padding: .7rem 1rem; border-radius: 999px;
-            background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fff; font: 900 .8rem/1 inherit; font-family: inherit; box-shadow: 0 10px 25px -8px rgba(185,28,28,.8); animation: gb-pulse 1.6s ease-out infinite; }
+            background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fff; font: 900 .8rem/1 inherit; font-family: inherit; box-shadow: 0 10px 25px -8px rgba(185,28,28,.8); isolation: isolate; }
+        /* Gelombang berdenyut: lingkaran terpisah, hanya transform + opacity */
+        #guideFab::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; z-index: -1; pointer-events: none;
+            background: rgba(239,68,68,.55); animation: gb-pulse 1.6s ease-out infinite; will-change: transform, opacity; }
         #guideFab:hover { filter: brightness(1.1); }
-        @keyframes gb-pulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.75), 0 10px 25px -8px rgba(185,28,28,.8); } 80%,100% { box-shadow: 0 0 0 16px rgba(239,68,68,0), 0 10px 25px -8px rgba(185,28,28,.8); } }
+        @keyframes gb-pulse { 0% { transform: scale(1); opacity: .9; } 80%,100% { transform: scale(1.35, 1.7); opacity: 0; } }
         body:has(#projector:not(.hidden)) #guideFab, body.guide-open #guideFab { display: none; }
         #guideModal { position: fixed; inset: 0; z-index: 9700; background: #12040a; display: none; flex-direction: column; }
         #guideModal.open { display: flex; }
@@ -2495,7 +2507,7 @@ var qrcode = function() {
         #guideModal .gm-bar b { font-size: .85rem; font-weight: 900; }
         #guideModal .gm-x { border: 0; cursor: pointer; padding: .5rem .9rem; border-radius: .75rem; background: #fff; color: #b91c1c; font-weight: 900; font-size: .8rem; font-family: inherit; }
         #guideModal iframe { flex: 1; width: 100%; border: 0; background: #12040a; }
-        @media (prefers-reduced-motion: reduce) { .guide-banner, .guide-banner .gb-ic, .guide-banner .gb-new, #guideFab { animation: none !important; } }
+        @media (prefers-reduced-motion: reduce) { .guide-banner::after, .guide-banner .gb-fx::before, .guide-banner .gb-ic, .guide-banner .gb-new, #guideFab::after { animation: none !important; } }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased selection:bg-red-200 selection:text-red-900">
@@ -2566,37 +2578,38 @@ var qrcode = function() {
         </header>
 
         <nav class="flex px-4 -mt-10 relative z-20 gap-2 overflow-x-auto md:justify-center pb-4 no-scrollbar snap-x max-w-5xl mx-auto w-full">
-            <button onclick="window.setTab('register')" id="tab-register" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
+            <button onclick="window.clickTab(\'register\')" id="tab-register" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
                 <span class="text-lg">📝</span><span>Daftar</span>
             </button>
-            <button onclick="window.setTab('find')" id="tab-find" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
+            <button onclick="window.clickTab(\'find\')" id="tab-find" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
                 <span class="text-lg">🎫</span><span>Tiket</span>
             </button>
-            <button onclick="window.setTab('scan')" id="tab-scan" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
+            <button onclick="window.clickTab(\'scan\')" id="tab-scan" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
                 <span class="text-lg">📷</span><span>Absen</span>
             </button>
-            <button onclick="window.setTab('gift')" id="tab-gift" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
+            <button onclick="window.clickTab(\'gift\')" id="tab-gift" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
                 <span class="text-lg">🎁</span><span>Hadiah</span>
             </button>
-            <button onclick="window.setTab('draw')" id="tab-draw" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
+            <button onclick="window.clickTab(\'draw\')" id="tab-draw" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
                 <span class="text-lg">🎰</span><span>Undian</span>
             </button>
-            <button onclick="window.setTab('prize')" id="tab-prize" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
+            <button onclick="window.clickTab(\'prize\')" id="tab-prize" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
                 <span class="text-lg">🏆</span><span>Ambil Prize</span>
             </button>
-            <button onclick="window.setTab('data')" id="tab-data" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
+            <button onclick="window.clickTab(\'data\')" id="tab-data" class="snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
                 <span class="text-lg">📊</span><span>Data</span>
             </button>
-            <button onclick="window.setTab('users')" id="tab-users" class="hidden snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
+            <button onclick="window.clickTab(\'users\')" id="tab-users" class="hidden snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
                 <span class="text-lg">👥</span><span>Pengguna</span>
             </button>
-            <button onclick="window.setTab('backup')" id="tab-backup" class="hidden snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
+            <button onclick="window.clickTab(\'backup\')" id="tab-backup" class="hidden snap-center flex-none min-w-[90px] md:min-w-[110px] py-3.5 px-4 rounded-2xl text-xs font-bold transition-all duration-300 flex flex-col items-center gap-1 shadow-md">
                 <span class="text-lg">🛡️</span><span>Backup</span>
             </button>
         </nav>
 
         <div class="guide-wrap">
             <button type="button" class="guide-banner" onclick="window.openGuide()" aria-label="Buka panduan penggunaan aplikasi">
+                <span class="gb-fx" aria-hidden="true"></span>
                 <span class="gb-ic" aria-hidden="true">📖</span>
                 <span class="gb-t"><b>Panduan Penggunaan Aplikasi <span class="gb-new">BACA DULU!</span></b><span>Cara daftar, simpan tiket, check-in &amp; ikut undian door prize</span></span>
                 <span class="gb-go">Buka ›</span>
@@ -5996,7 +6009,11 @@ var qrcode = function() {
             const config = {
                 fps: 10,
                 qrbox: 250,
-                rememberLastUsedCamera: true
+                rememberLastUsedCamera: true,
+                // Hanya baca QR Code (tiket) — tidak mencoba belasan jenis barcode lain di setiap frame
+                formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+                // Pakai pembaca QR bawaan browser bila tersedia (lebih cepat, tidak membebani layar)
+                experimentalFeatures: { useBarCodeDetectorIfSupported: true }
             };
 
             state.scanner = new Html5QrcodeScanner("reader", config, false);
@@ -6123,6 +6140,24 @@ var qrcode = function() {
             state.searchTerm = '';
             if (window.netUpdate) window.netUpdate();
 
+            window.paintTabs(t);
+            window.render();
+
+            /* Catatan Keamanan: Akses Kamera mungkin akan diblokir browser jika file dibuka langsung tanpa web server */
+            if(isScanTab(t)) setTimeout(() => window.initScanner(), 300);
+        };
+
+        // Klik tombol tab: tandai tab aktif & biarkan layar memperbarui dulu (respons instan),
+        // baru kemudian mematikan kamera & membangun isi tab (pekerjaan berat).
+        let tabClickSeq = 0;
+        window.clickTab = (t) => {
+            if (TAB_PERMS[t] && state.tab !== t && !canOpenTab(t)) { window.setTab(t); return; }
+            const seq = ++tabClickSeq;
+            window.paintTabs(t);
+            requestAnimationFrame(() => setTimeout(() => { if (seq === tabClickSeq) window.setTab(t); }, 0));
+        };
+
+        window.paintTabs = (t) => {
             const tabs = ['register','find','scan','gift','draw','prize','data','users','backup'];
             tabs.forEach(x => {
                 const btn = document.getElementById(`tab-${x}`);
@@ -6138,10 +6173,6 @@ var qrcode = function() {
                 }
                 if ((x === 'users' || x === 'backup') && !isAdmin()) btn.classList.add('hidden');
             });
-            window.render();
-
-            /* Catatan Keamanan: Akses Kamera mungkin akan diblokir browser jika file dibuka langsung tanpa web server */
-            if(isScanTab(t)) setTimeout(() => window.initScanner(), 300);
         };
 
         window.setRegisterFilter = (filterName) => {
