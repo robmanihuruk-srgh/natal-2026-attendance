@@ -5288,9 +5288,17 @@ var qrcode = function() {
             { key: 'daniel', value: 'Daniel', label: 'Kelas Daniel' },
             { key: 'paulus', value: 'Paulus', label: 'Kelas Paulus' },
             { key: 'ester',  value: 'Ester',  label: 'Kelas Ester' },
-            { key: 'umum',   value: '-',      label: 'Umum / Tidak Ada' }
+            { key: 'umum',   value: '-',      label: 'Umum / Tidak Ada' },
+            { key: 'gsm',    value: 'GSM',    label: 'Khusus GSM (Guru Sekolah Minggu)' }
         ];
-        const DRAW_CLASS_DEFAULT = { semua: false, pagi: false, daud: true, daniel: true, paulus: true, ester: true, umum: false };
+        const DRAW_CLASS_DEFAULT = { semua: false, pagi: false, daud: true, daniel: true, paulus: true, ester: true, umum: false, gsm: true };
+        // GSM diundi terpisah: hanya ikut bila filter "Khusus GSM" dipilih, tidak tercampur di kelas lain.
+        // Kategori dibaca dari data hadir; bila kosong (data lama), diambil dari data pendaftaran.
+        const isGSM = (a) => {
+            let cat = a && a.category;
+            if (!cat && a) { const p = state.participants.find(x => x.id === a.participantId); cat = p && p.category; }
+            return String(cat || '').trim().toUpperCase() === 'GSM';
+        };
         state.drawClassSettings = null;
         state.drawAdminOpen = false;
 
@@ -5360,7 +5368,7 @@ var qrcode = function() {
         };
         window.resetDrawClassDefault = async () => {
             if (!isAdmin()) return;
-            if (!await askConfirm('Kembalikan pilihan kelas undian ke bawaan?\n(Semua Kelas, Kelas Pagi & Umum dinonaktifkan)')) return;
+            if (!await askConfirm('Kembalikan pilihan kelas undian ke bawaan?\n(Semua Kelas, Kelas Pagi & Umum dinonaktifkan; GSM aktif)')) return;
             saveDrawClasses(Object.assign({}, DRAW_CLASS_DEFAULT));
         };
         // ========================================================================
@@ -6136,12 +6144,17 @@ var qrcode = function() {
 
             let pool = state.attendance.filter(a => !state.drawWinners.some(w => w.participantId === a.participantId));
 
-            if (selectedClass !== 'Semua') {
-                pool = pool.filter(a => a.classGrade === selectedClass);
+            if (selectedClass === 'GSM') {
+                // Undian khusus GSM: hanya GSM yang hadir (dari kelas mana pun)
+                pool = pool.filter(a => isGSM(a));
+            } else {
+                // Undian kelas: GSM tidak ikut, supaya tidak tercampur dengan anak-anak kelas
+                pool = pool.filter(a => !isGSM(a));
+                if (selectedClass !== 'Semua') pool = pool.filter(a => a.classGrade === selectedClass);
             }
 
             if (pool.length === 0) {
-                alert(`❌ Belum ada peserta yang memenuhi syarat untuk kelas: ${selectedClass}\n(Atau semua peserta yang hadir di kelas ini sudah memenangkan hadiah)`);
+                alert(`❌ Belum ada peserta yang memenuhi syarat untuk: ${selOpt.label}\n(Atau semua peserta yang hadir di pilihan ini sudah memenangkan hadiah)`);
                 return false;
             }
 
@@ -6211,7 +6224,7 @@ var qrcode = function() {
                     drawName.classList.replace('text-white', 'text-yellow-300');
                     drawRestartAnim(drawName, 'name-win');
                     drawConfetti();
-                    drawDetails.innerHTML = `🎉 KELAS ${escHTML(String(winner.classGrade || '-').toUpperCase())} | ${escHTML(winner.sector)} 🎉<br><span class="inline-block mt-2 bg-purple-900 text-purple-200 px-3 py-1 rounded-lg border border-purple-500 font-mono text-xs tracking-widest">PIN TIKET: ${pin}</span>`;
+                    drawDetails.innerHTML = `🎉 ${isGSM(winner) ? 'GSM · ' : ''}KELAS ${escHTML(String(winner.classGrade || '-').toUpperCase())} | ${escHTML(winner.sector)} 🎉<br><span class="inline-block mt-2 bg-purple-900 text-purple-200 px-3 py-1 rounded-lg border border-purple-500 font-mono text-xs tracking-widest">PIN TIKET: ${pin}</span>`;
 
                     const winKey = db.ref('drawWinners').push().key;
                     offlineWrite('drawWinners', winKey, {
