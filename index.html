@@ -4237,8 +4237,11 @@ var qrcode = function() {
                     if (clash) { alert(`⛔ Tidak bisa dikembalikan: kode tiket ${p0.qrCode} sekarang dipakai oleh ${clash.name}.`); return; }
                     const hasWin = recs.drawWinners && Object.keys(recs.drawWinners).length;
                     if (!await askConfirm(`Kembalikan peserta ${p0.name} beserta seluruh datanya seperti semula?${hasWin ? '\n\n⚠️ Termasuk catatan pemenang undian. Bila hadiahnya sudah diundi ulang ke orang lain, periksa peringatan "undian ganda" di tab Undian.' : ''}`)) return;
+                    const sameName = findDupName(p0.name, p0.sector).same[0];
+                    if (sameName) { alert(`⛔ Tidak bisa dikembalikan: nama "${p0.name}" di ${p0.sector} sekarang sudah terdaftar lagi (${sameName.qrCode || '-'}).`); return; }
                     const upd = {};
-                    Object.entries(recs).forEach(([n, m]) => Object.entries(m || {}).forEach(([k, v]) => { upd[n + '/' + k] = v; }));
+                    Object.entries(recs).forEach(([n, m]) => Object.entries(m || {}).forEach(([k, v]) => { upd[n + '/' + k] = n === 'participants' ? withIdxKeys(v) : v; }));
+                    Object.entries(recs.participants || {}).forEach(([k, v]) => { upd[nameIdxPath(idxKey(v.name), sectorIdxKey(v.sector))] = k; });
                     upd['cancelLog/' + id + '/restoredAt'] = Date.now();
                     upd['cancelLog/' + id + '/restoredBy'] = state.user.email;
                     await db.ref().update(upd);
@@ -4308,6 +4311,11 @@ var qrcode = function() {
                 const pSnap = await db.ref('participants').once('value');
                 Object.entries(pSnap.val() || {}).forEach(([k, v]) => { if (v && v.id === pid) { (records.participants = records.participants || {})[k] = v; upd['participants/' + k] = null; } });
                 if (!records.participants) { showErr('dpError', 'Peserta sudah tidak ada di server (mungkin sudah dihapus perangkat lain).'); return; }
+                // Lepaskan nama dari indeks (hanya bila indeks memang menunjuk ke data ini)
+                for (const [k, v] of Object.entries(records.participants)) {
+                    const ip = nameIdxPath(idxKey(v.name), sectorIdxKey(v.sector));
+                    try { if ((await db.ref(ip).once('value')).val() === k) upd[ip] = null; } catch (e) {}
+                }
                 const winKeys = new Set();
                 for (const n of DEL_NODES) {
                     const sn = await db.ref(n).once('value');
@@ -5050,9 +5058,19 @@ var qrcode = function() {
                 btn.innerText = 'Memulihkan...';
                 const upd = {};
                 picked.forEach(([n]) => { upd[n] = src.data[n] || null; });
+                let idxNote = '';
+                if (picked.some(([n]) => n === 'participants')) {
+                    // Indeks nama ikut dibangun ulang dari data peserta yang dipulihkan
+                    const { index, dups } = buildNameIndex(src.data.participants || {});
+                    const parts = {};
+                    Object.entries(src.data.participants || {}).forEach(([k, v]) => { parts[k] = (v && typeof v === 'object' && v.name) ? withIdxKeys(v) : v; });
+                    upd.participants = Object.keys(parts).length ? parts : null;
+                    upd.nameIndex = index;
+                    if (dups.length) idxNote = `\n\n⚠️ Data yang dipulihkan berisi ${dups.length} nama kembar — lihat peringatan di tab Data.`;
+                }
                 await db.ref().update(upd);
                 window.closeModal('restoreModal');
-                alert(`✅ Pemulihan selesai: ${picked.map(p => p[1]).join(', ')}.\n\nKondisi sebelum pemulihan juga sudah di-backup (jenis "Pengaman"), jadi bisa dikembalikan bila perlu.`);
+                alert(`✅ Pemulihan selesai: ${picked.map(p => p[1]).join(', ')}.\n\nKondisi sebelum pemulihan juga sudah di-backup (jenis "Pengaman"), jadi bisa dikembalikan bila perlu.` + idxNote);
             } catch (e) {
                 showErr('rsError', authErrMsg(e));
             } finally {
@@ -5519,8 +5537,10 @@ var qrcode = function() {
             state.outbox = state.outbox.filter(it => !(it.node === node && it.key === key));
             if (state.outbox.length !== before) saveOutbox();
         };
-        const offlineWrite = (node, key, value, label) => {
+        // extra (opsional): { path: nilai } lain yang harus ikut tersimpan dalam operasi yang sama (mis. indeks nama)
+        const offlineWrite = (node, key, value, label, extra) => {
             const item = { node, key, value, label: label || value.name || '', at: Date.now() };
+            if (extra) item.extra = extra;
             state.outbox = state.outbox.filter(it => !(it.node === node && it.key === key)).concat([item]);
             if (!saveOutbox()) alert('⚠️ Memori penyimpanan perangkat penuh. Data tetap dikirim selama aplikasi tidak ditutup, tapi segera sambungkan internet.');
             applyNode(node);              // langsung tampil di layar walau offline
@@ -5533,17 +5553,32 @@ var qrcode = function() {
             if (inFlight.has(path)) return Promise.resolve();
             inFlight.add(path);
             // Firebase menyimpan sendiri penulisan yang tertunda selama halaman terbuka & mengirimnya saat online.
-            return db.ref(path).set(it.value)
+            const write = it.extra
+                ? db.ref().update(Object.assign({ [path]: it.value }, it.extra))
+                : db.ref(path).set(it.value);
+            return write
                 .then(() => { removeOutbox(it.node, it.key); })
                 .catch(async (e) => {
                     // Ditolak: cek apakah data dengan kunci ini sudah ada di server (mis. sudah dicatat perangkat lain)
-                    let exists = false;
+                    let exists = false, nameTaken = false;
                     try { exists = (await db.ref(path).once('value')).exists(); } catch (er) {}
+                    // Pendaftaran: apakah ditolak karena nama sudah dipegang peserta lain di indeks?
+                    if (!exists && it.extra) {
+                        for (const [p, v] of Object.entries(it.extra)) {
+                            if (!p.startsWith('nameIndex/')) continue;
+                            try { const cur = (await db.ref(p).once('value')).val(); if (cur && cur !== v) nameTaken = true; } catch (er) {}
+                        }
+                    }
                     removeOutbox(it.node, it.key);
                     state.syncLog.unshift({ at: Date.now(), ok: exists, label: it.label, node: it.node,
-                        msg: exists ? 'sudah tercatat dari perangkat lain' : ('ditolak server' + (e && e.code ? ' (' + e.code + ')' : '')) });
+                        msg: exists ? 'sudah tercatat dari perangkat lain'
+                            : (nameTaken ? 'DITOLAK: nama kembar — sudah didaftarkan dari perangkat lain'
+                            : ('ditolak server' + (e && e.code ? ' (' + e.code + ')' : ''))) });
                     applyNode(it.node);
-                    if (!exists) { beep('fail'); handleWriteError(e); }
+                    if (nameTaken) {
+                        beep('fail');
+                        alert(`⛔ Pendaftaran "${(it.value && it.value.name) || ''}" DIBATALKAN oleh server.\n\nNama ini sudah didaftarkan di ${(it.value && it.value.sector) || 'sektor yang sama'} dari perangkat lain. Tiket yang baru muncul tidak berlaku — silakan cari tiket yang sudah ada lewat menu "Tiket".`);
+                    } else if (!exists) { beep('fail'); handleWriteError(e); }
                 })
                 .finally(() => { inFlight.delete(path); updateSyncUI(); if (window.NET_SAVER) netAfterActivity(); });
         };
@@ -5770,7 +5805,77 @@ var qrcode = function() {
         }
 
         // --- CORE LOGIC ---
-        window.preRegister = () => {
+        // ===== CEGAH NAMA KEMBAR =====
+        // Nama dibandingkan setelah dinormalkan: huruf besar/kecil, spasi ganda, tanda baca
+        // (titik, koma, apostrof, tanda hubung) dan aksen diabaikan.
+        // "Maria  Br. Sinaga" == "maria br sinaga".
+        const normName = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
+            .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        // Kembali: { same: [peserta dgn nama sama di sektor yg sama], other: [nama sama di sektor lain] }
+        const findDupName = (name, sector) => {
+            const n = normName(name);
+            const res = { same: [], other: [] };
+            if (!n) return res;
+            state.participants.forEach(p => {
+                if (normName(p.name) !== n) return;
+                (p.sector === sector ? res.same : res.other).push(p);
+            });
+            return res;
+        };
+        const dupLabel = (p) => `${p.name} — ${p.sector || '-'}, ${p.classGrade || '-'} (${p.qrCode || '-'})`;
+
+        // ===== INDEKS NAMA DI SERVER =====
+        //   /nameIndex/{sectorKey}/{nameKey} -> kunci peserta di /participants
+        // Ditulis bersamaan dengan data peserta (satu update multi-lokasi). Database Rules menolak
+        // entri indeks yang sudah ada, sehingga nama kembar ditolak SERVER walau didaftarkan dari
+        // dua perangkat pada detik yang sama. Peserta menyimpan nameKey & sectorKey miliknya.
+        const idxKey = (s) => normName(s).replace(/ /g, '_').slice(0, 200);
+        const sectorIdxKey = (sector) => idxKey(sector) || '_';
+        const nameIdxPath = (nameKey, sectorKey) => 'nameIndex/' + sectorKey + '/' + nameKey;
+        const withIdxKeys = (v) => Object.assign({}, v, { nameKey: idxKey(v.name), sectorKey: sectorIdxKey(v.sector) });
+        // Pendaftaran baru: peserta + entri indeks dikirim bersama lewat antrean offline
+        const writeNewParticipant = (value, label) => {
+            const key = db.ref('participants').push().key;
+            const v = withIdxKeys(value);
+            offlineWrite('participants', key, v, label, { [nameIdxPath(v.nameKey, v.sectorKey)]: key });
+            return key;
+        };
+        // Bangun indeks dari sekumpulan peserta {key: data}. Peserta paling awal yang memegang nama;
+        // sisanya dilaporkan sebagai kembar.
+        const buildNameIndex = (parts) => {
+            const index = {}, dups = [], missing = {};
+            Object.entries(parts || {}).filter(([, v]) => v && typeof v === 'object' && v.name)
+                .sort((a, b) => (recTs(a[1]) - recTs(b[1])))
+                .forEach(([k, v]) => {
+                    const nk = idxKey(v.name), sk = sectorIdxKey(v.sector);
+                    if (!nk) return;
+                    if (v.nameKey !== nk || v.sectorKey !== sk) missing[k] = { nameKey: nk, sectorKey: sk };
+                    index[sk] = index[sk] || {};
+                    if (index[sk][nk]) dups.push(v); else index[sk][nk] = k;
+                });
+            return { index, dups, missing };
+        };
+
+        // Admin: sinkronkan indeks dengan data peserta yang ada (wajib sekali setelah Rules baru di-Publish,
+        // dan bisa diulang kapan saja — mis. setelah menghapus data dobel)
+        window.rebuildNameIndex = async () => {
+            if (!isAdmin()) { window.requireAdmin(() => window.rebuildNameIndex(), 'Sinkronkan Indeks Nama'); return; }
+            if (!requireOnline('Sinkronkan indeks nama')) return;
+            if (!await askConfirm('Sinkronkan indeks nama dengan data peserta di server?\n\nIndeks ini dipakai server untuk menolak pendaftaran nama kembar. Aman diulang kapan saja.', 'Ya, Sinkronkan')) return;
+            try {
+                const parts = (await db.ref('participants').once('value')).val() || {};
+                const { index, dups, missing } = buildNameIndex(parts);
+                const upd = { nameIndex: index };
+                Object.entries(missing).forEach(([k, m]) => { upd['participants/' + k + '/nameKey'] = m.nameKey; upd['participants/' + k + '/sectorKey'] = m.sectorKey; });
+                await db.ref().update(upd);
+                const n = Object.values(index).reduce((s, o) => s + Object.keys(o).length, 0);
+                alert(`✅ Indeks nama tersinkron: ${n} nama.` + (dups.length
+                    ? `\n\n⚠️ ${dups.length} data kembar masih ada (tidak masuk indeks):\n` + dups.slice(0, 15).map(p => '• ' + dupLabel(p)).join('\n') + (dups.length > 15 ? `\n... +${dups.length - 15} lainnya` : '') + '\n\nHapus data dobel tersebut lewat tab Daftar (alasan: Terdaftar dobel).'
+                    : ''));
+            } catch (e) { alert(authErrMsg(e)); }
+        };
+
+        window.preRegister = async () => {
             if (!canRegister()) { alert('🔒 Pendaftaran sudah ditutup.'); window.render(); return; }
             const name = document.getElementById('inName').value.trim();
             const cat = document.getElementById('inCategory').value;
@@ -5778,6 +5883,7 @@ var qrcode = function() {
             const sec = document.getElementById('inSector').value;
 
             if(!name || !cat || !cls || !sec) { alert("Mohon lengkapi Nama, Kategori, Kelas, dan Sektor!"); return; }
+            if (!idxKey(name)) { alert("Nama harus berisi huruf atau angka."); return; }
 
             // Mode hemat: perbarui status pendaftaran & daftar QR terpakai dulu (mencegah QR kembar)
             if (window.netNeedsRefresh && window.netNeedsRefresh()) {
@@ -5786,6 +5892,20 @@ var qrcode = function() {
                 if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Memperbarui data...'; }
                 window.netRefresh().then(() => { if (btn) { btn.disabled = false; btn.innerHTML = old; } window.preRegister(); });
                 return;
+            }
+
+            // Cek nama kembar (data server + data yang belum terkirim di perangkat ini)
+            const dup = findDupName(name, sec);
+            if (dup.same.length) {
+                const p = dup.same[0];
+                beep('fail');
+                const open = await askConfirm(`⛔ Nama "${p.name}" sudah terdaftar di ${p.sector}.\n\n${dupLabel(p)}\n\nSatu orang hanya boleh didaftarkan satu kali. Bila ini tiket Anda, silakan buka tiket yang sudah ada.`, '🎫 Buka Tiket yang Ada');
+                if (open) window.showTicket(p.name, p.category, p.classGrade, p.sector, p.qrCode);
+                return;
+            }
+            if (dup.other.length) {
+                const ok = await askConfirm(`⚠️ Nama yang sama sudah terdaftar di sektor lain:\n\n${dup.other.map(dupLabel).join('\n')}\n\nLanjutkan HANYA jika ini orang yang berbeda. Jika orang yang sama, jangan daftar ulang — cukup pakai tiket yang sudah ada.`, 'Ya, Orang Berbeda');
+                if (!ok) return;
             }
 
             state.tempData = { name, cat, cls, sec };
@@ -5819,10 +5939,21 @@ var qrcode = function() {
             if(!state.tempData) return;
             if (!canRegister()) { window.closeModal('confirmModal'); alert('🔒 Pendaftaran sudah ditutup.'); window.render(); return; }
             const { name, cat, cls, sec } = state.tempData;
+            // Cek ulang: data bisa bertambah selama dialog konfirmasi terbuka, dan mencegah klik ganda
+            const again = findDupName(name, sec).same;
+            if (again.length) {
+                state.tempData = null;
+                window.closeModal('confirmModal');
+                beep('fail');
+                alert(`⛔ "${again[0].name}" sudah terdaftar di ${again[0].sector}. Pendaftaran dibatalkan agar tidak dobel.`);
+                window.showTicket(again[0].name, again[0].category, again[0].classGrade, again[0].sector, again[0].qrCode);
+                return;
+            }
+            state.tempData = null;
             const id = makeUniqueId(Date.now());
             const qr = `NATAL2026-${id.slice(-6)}`;
 
-            offlineWrite('participants', db.ref('participants').push().key, {
+            writeNewParticipant({
                 id, name, category: cat, classGrade: cls, sector: sec, qrCode: qr,
                 registeredAt: fmtDate(), timestamp: nowMs()
             }, 'Daftar: ' + name);
@@ -6900,6 +7031,11 @@ var qrcode = function() {
                 state.participants.forEach(x => { if (x.qrCode) qrCount[x.qrCode] = (qrCount[x.qrCode] || 0) + 1; });
                 const dupQr = state.participants.filter(x => qrCount[x.qrCode] > 1);
                 const dupQrHTML = dupQr.length ? `<div class="max-w-3xl mx-auto w-full mb-4 text-xs font-bold text-red-700 bg-red-50 border border-red-200 rounded-2xl px-4 py-3">⚠️ ${dupQr.length} peserta memiliki QR tiket yang sama (scan bisa tercatat ke orang lain): <span class="font-semibold">${dupQr.map(x => escHTML(x.name) + ' (' + escHTML(x.qrCode) + ')').join(', ')}</span>. Daftarkan ulang salah satunya agar mendapat QR baru.</div>` : '';
+                // Nama kembar yang sudah terlanjur tersimpan (mis. didaftarkan bersamaan dari 2 perangkat / data lama)
+                const nameGroups = {};
+                state.participants.forEach(x => { const k = normName(x.name) + '|' + (x.sector || ''); if (normName(x.name)) (nameGroups[k] = nameGroups[k] || []).push(x); });
+                const dupNames = Object.values(nameGroups).filter(g => g.length > 1);
+                const dupNameHTML = dupNames.length ? `<div class="max-w-3xl mx-auto w-full mb-4 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">⚠️ ${dupNames.length} nama terdaftar lebih dari sekali di sektor yang sama: <span class="font-semibold">${dupNames.map(g => escHTML(g[0].name) + ' — ' + escHTML(g[0].sector || '-') + ' (' + g.length + 'x: ' + g.map(x => escHTML(x.qrCode || '-')).join(', ') + ')').join('; ')}</span>. Hapus data yang dobel lewat tab Daftar (alasan: Terdaftar dobel).</div>` : '';
                 const btnPrizeClass = isPrizeView ? 'bg-fuchsia-700 text-white shadow-lg' : 'bg-slate-100 text-slate-500 hover:bg-slate-200';
 
                 const btnAttendanceClass = isAttView ? 'bg-slate-800 text-white shadow-lg' : 'bg-slate-100 text-slate-500 hover:bg-slate-200';
@@ -6908,6 +7044,8 @@ var qrcode = function() {
 
                 root.innerHTML = `
                     ${dupQrHTML}
+                    ${dupNameHTML}
+                    ${isAdmin() ? `<div class="max-w-3xl mx-auto w-full mb-4 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 rounded-2xl px-4 py-2.5"><span>🔐 Indeks nama server (penolak nama kembar). Sinkronkan sekali setelah Rules baru di-Publish, dan setelah menghapus data dobel.</span><button onclick="window.rebuildNameIndex()" class="shrink-0 px-3 py-2 rounded-lg text-[11px] font-bold text-white bg-slate-800 hover:bg-slate-900">Sinkronkan Indeks Nama</button></div>` : ''}
                     <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-slate-100 mb-6 max-w-3xl mx-auto w-full">
                         <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-5">
                             <button onclick="window.switchDataView('attendance')" class="flex-1 py-3 text-xs font-bold rounded-xl transition-all ${btnAttendanceClass}">📋 Hadir</button>
@@ -7504,19 +7642,24 @@ var qrcode = function() {
              r.onload = e => {
                  const lines = e.target.result.split('\n');
                  let c = 0;
+                 const skipped = [];
                  lines.forEach((l,i) => {
                      if(i===0) return;
                      const [n, cat, cl, sc] = l.split(',').map(x => x?.replace(/"/g,'').trim());
                      if(n) {
+                         // Lewati nama yang sudah ada di sektor yang sama (termasuk baris sebelumnya di file ini)
+                         if (!idxKey(n) || findDupName(n, sc || 'Sektor 1').same.length) { skipped.push(n + ' (' + (sc || 'Sektor 1') + ')'); return; }
                          const id = makeUniqueId(Date.now() + i);
-                         offlineWrite('participants', db.ref('participants').push().key, {
+                         writeNewParticipant({
                              id, name: n, category: cat || 'ASM', classGrade: cl || 'Pagi', sector: sc || 'Sektor 1',
                              qrCode: `NATAL2026-${id.slice(-6)}`, registeredAt: fmtDate(), timestamp: nowMs()
                          }, 'Import: ' + n);
                          c++;
                      }
                  });
-                 alert(`Berhasil import ${c} data!`);
+                 alert(`Berhasil import ${c} data!` + (skipped.length
+                     ? `\n\n⛔ ${skipped.length} baris dilewati karena namanya sudah terdaftar di sektor yang sama:\n` + skipped.slice(0, 15).map(s => '• ' + s).join('\n') + (skipped.length > 15 ? `\n... +${skipped.length - 15} lainnya` : '')
+                     : ''));
                  input.value = '';
              };
              r.readAsText(f);
@@ -7548,6 +7691,7 @@ var qrcode = function() {
 
             Promise.all([
                 db.ref('participants').set(null),
+                db.ref('nameIndex').set(null),
                 db.ref('attendance').set(null),
                 db.ref('gifts').set(null),
                 db.ref('drawWinners').set(null),
