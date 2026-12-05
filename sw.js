@@ -8,16 +8,16 @@
  *
  * Ubah VERSION setiap kali sw.js ini diubah.
  */
-const VERSION = 'natal2026-v1';
+const VERSION = 'natal2026-v2';
 const CACHE = 'natal2026-' + VERSION;
 const PRECACHE = [
   './',
   'manifest.webmanifest',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/icon-maskable-512.png',
-  'icons/apple-touch-icon.png',
-  'icons/favicon-32.png',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable-512.png',
+  'apple-touch-icon.png',
+  'favicon-32.png',
   'LOGO-GKPS-ASLI-1.png',
   'logo-tema-gkps.jpg'
 ];
