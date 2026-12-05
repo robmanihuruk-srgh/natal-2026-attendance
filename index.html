@@ -7841,6 +7841,18 @@ var qrcode = function() {
                             w && w.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); });
                         });
                         navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
+                        // Halaman dibuka dari salinan di perangkat; versi baru diunduh di latar belakang.
+                        // Bila isinya berubah, tawarkan muat ulang (tidak dipaksa, agar isian formulir tidak hilang).
+                        navigator.serviceWorker.addEventListener('message', (ev) => {
+                            if (!ev.data || ev.data.type !== 'APP_UPDATED') return;
+                            bar.classList.add('show');
+                            document.getElementById('pwaUpdateBtn').onclick = () => {
+                                if (Array.isArray(state.outbox) && state.outbox.length && !confirm('Masih ada data yang belum terkirim. Data tetap aman dan akan dikirim setelah dimuat ulang. Lanjutkan?')) return;
+                                location.reload();
+                            };
+                        });
+                        navigator.serviceWorker.startMessages && navigator.serviceWorker.startMessages();
+                        if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('ASK_UPDATE');
                         // Cek versi baru saat aplikasi dibuka kembali & tiap 30 menit
                         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
                         setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);

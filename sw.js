@@ -1,14 +1,15 @@
 /* Service worker Absensi Natal 2026 — GKPS Tangerang
  *
- * - Halaman aplikasi (index.html): JARINGAN DULU. Bila online selalu memuat versi terbaru dari hosting,
- *   bila offline memakai salinan terakhir. Jadi perubahan HTML langsung sampai ke semua perangkat
- *   yang sudah memasang aplikasi, tanpa harus hapus cache.
+ * - Halaman aplikasi (index.html): SALINAN DI PERANGKAT DULU, supaya aplikasi terbuka seketika.
+ *   Sambil berjalan, versi di hosting dicek di latar belakang. Bila berbeda, salinan diganti dan
+ *   halaman menampilkan banner "Versi aplikasi baru tersedia → Muat Ulang".
+ *   Pembukaan pertama (belum ada salinan) tetap mengambil dari jaringan.
  * - Ikon, logo, font: CACHE DULU lalu diperbarui di latar belakang.
  * - Firebase (database, login) TIDAK disentuh — selalu langsung ke server.
  *
  * Ubah VERSION setiap kali sw.js ini diubah.
  */
-const VERSION = 'natal2026-v2';
+const VERSION = 'natal2026-v3';
 const CACHE = 'natal2026-' + VERSION;
 const PRECACHE = [
   './',
@@ -44,14 +45,60 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
-// Halaman mengirim pesan ini saat pengguna menekan "Muat Ulang" di banner versi baru
+const UPDATE_MARK = '__natal2026_app_updated__';
+const notifyClients = async () => {
+  const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  list.forEach(c => c.postMessage({ type: 'APP_UPDATED' }));
+};
+
 self.addEventListener('message', (event) => {
+  // "Muat Ulang" di banner: sw.js baru langsung aktif
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
+  // Halaman baru selesai dimuat: apakah sudah ada versi baru yang terunduh?
+  if (event.data === 'ASK_UPDATE') {
+    event.waitUntil(caches.open(CACHE).then(c => c.match(UPDATE_MARK)).then(hit => {
+      if (hit && event.source) event.source.postMessage({ type: 'APP_UPDATED' });
+    }));
+  }
 });
 
 const SCOPE_PATH = new URL('./', self.location).pathname;
 // Halaman aplikasi = alamat folder (…/) atau …/index.html. Halaman HTML lain di folder yang sama disimpan terpisah.
 const isAppPage = (url) => url.pathname === SCOPE_PATH || url.pathname === SCOPE_PATH + 'index.html';
+
+// Bandingkan isi dua versi halaman (sidik SHA-256)
+const digest = async (res) => {
+  const buf = await crypto.subtle.digest('SHA-256', await res.arrayBuffer());
+  return Array.from(new Uint8Array(buf)).join(',');
+};
+
+// Ambil versi terbaru di latar belakang. 'no-cache' memakai ETag, jadi bila belum berubah server
+// cukup menjawab 304 tanpa mengirim ulang 2 MB.
+const revalidatePage = async (key, cachedCopy) => {
+  try {
+    const cache = await caches.open(CACHE);
+    const res = await fetch(new URL(key, self.location).href, { cache: 'no-cache' });
+    if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return;
+    if ((await digest(res.clone())) === (await digest(cachedCopy))) return;
+    await cache.put(key, res);
+    if (key === './') {
+      await cache.put(UPDATE_MARK, new Response('1'));
+      await notifyClients();
+    }
+  } catch (e) { /* offline / sinyal hilang: coba lagi saat dibuka berikutnya */ }
+};
+
+const cacheFirstPage = async (event) => {
+  const request = event.request;
+  const cache = await caches.open(CACHE);
+  const url = new URL(request.url);
+  const key = isAppPage(url) ? './' : url.origin + url.pathname;
+  const cached = await cache.match(key);
+  if (!cached) return networkFirstPage(request);
+  if (key === './') await cache.delete(UPDATE_MARK); // yang ditampilkan sekarang = salinan terbaru
+  event.waitUntil(revalidatePage(key, cached.clone()));
+  return cached;
+};
 
 const networkFirstPage = async (request) => {
   const cache = await caches.open(CACHE);
@@ -87,7 +134,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
 
   if (url.origin === self.location.origin) {
-    if (req.mode === 'navigate') { event.respondWith(networkFirstPage(req)); return; }
+    if (req.mode === 'navigate') { event.respondWith(cacheFirstPage(event)); return; }
     if (url.pathname.endsWith('/sw.js')) return;
     event.respondWith(cacheFirst(req));
     return;
