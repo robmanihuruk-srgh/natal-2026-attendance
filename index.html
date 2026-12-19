@@ -2398,6 +2398,70 @@ var qrcode = function() {
 
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        /* ===== Animasi logo GKPS & logo tema saat undian ===== */
+        .draw-santa { z-index: 2; }
+        .lg-host-pj { position: relative; display: flex; justify-content: center; }
+        .lg-host-pj > #pjChar { position: relative; z-index: 2; }
+        .lg-orbit { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none;
+            --R: 118px; --S: 56px; --F: .38; --FI: 2.6316; }
+        .lg-host-pj .lg-orbit { --R: min(30vh, 26vw); --S: min(12vh, 10vw); }
+        .lg-ring { position: absolute; left: calc(var(--R) * -1); top: calc(var(--R) * var(--F) * -1);
+            width: calc(var(--R) * 2); height: calc(var(--R) * 2 * var(--F)); border-radius: 50%;
+            border: 2px dashed rgba(250, 204, 21, .55); box-shadow: 0 0 18px rgba(250, 204, 21, .35), inset 0 0 18px rgba(250, 204, 21, .25);
+            opacity: 0; transition: opacity .4s; z-index: 1; }
+        .lg-arm { position: absolute; left: calc(var(--S) / -2); top: calc(var(--S) / -2); width: var(--S); height: var(--S);
+            perspective: 600px; z-index: 3; transition: opacity .4s;
+            transform: scaleY(var(--F)) rotate(var(--a0)) translateX(var(--R)) rotate(calc(var(--a0) * -1)) scaleY(var(--FI)) scale(.92); }
+        .lg-arm1 { --a0: 180deg; }
+        .lg-arm2 { --a0: 0deg; }
+        .lg-pop { width: 100%; height: 100%; animation: lg-float 3s ease-in-out infinite; }
+        .lg-arm2 .lg-pop { animation-delay: -1.5s; }
+        .lg-coin { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+        .lg-face { position: absolute; inset: 0; border-radius: 50%; background: #fff; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+            border: 3px solid #facc15; box-shadow: 0 6px 16px rgba(0,0,0,.35), inset 0 0 0 2px rgba(255,255,255,.9);
+            display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .lg-face img { width: 82%; height: 82%; object-fit: contain; user-select: none; }
+        .lg-back { transform: rotateY(180deg); }
+        @keyframes lg-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+        /* Kotak undian sebelum mengacak: logo tidak tampil */
+        #drawBox:not(.draw-spinning):not(.draw-won) .lg-arm { opacity: 0; }
+
+        /* SEDANG MENGACAK: logo mengorbit Santa + membalik seperti koin */
+        #drawBox.draw-spinning .lg-ring, .pj-stage.pj-rolling .lg-ring { opacity: 1; animation: lg-ring-pulse .9s ease-in-out infinite; }
+        #drawBox.draw-spinning .lg-arm, .pj-stage.pj-rolling .lg-arm { animation: lg-orbit 1.5s linear infinite; }
+        #drawBox.draw-spinning .lg-arm1, .pj-stage.pj-rolling .lg-arm1 { animation-delay: -.75s; }
+        #drawBox.draw-spinning .lg-pop, .pj-stage.pj-rolling .lg-pop { animation: none; }
+        #drawBox.draw-spinning .lg-coin, .pj-stage.pj-rolling .lg-coin { animation: lg-flip .55s linear infinite; }
+        #drawBox.draw-spinning .lg-face, .pj-stage.pj-rolling .lg-face { box-shadow: 0 0 22px rgba(250,204,21,.85), 0 6px 16px rgba(0,0,0,.35); }
+        @keyframes lg-orbit {
+            0%    { z-index: 3; transform: scaleY(var(--F)) rotate(0deg)   translateX(var(--R)) rotate(0deg)    scaleY(var(--FI)) scale(.95); }
+            25%   { z-index: 3; transform: scaleY(var(--F)) rotate(90deg)  translateX(var(--R)) rotate(-90deg)  scaleY(var(--FI)) scale(1.18); }
+            49.9% { z-index: 3; transform: scaleY(var(--F)) rotate(180deg) translateX(var(--R)) rotate(-180deg) scaleY(var(--FI)) scale(.95); }
+            50%   { z-index: 1; transform: scaleY(var(--F)) rotate(180deg) translateX(var(--R)) rotate(-180deg) scaleY(var(--FI)) scale(.95); }
+            75%   { z-index: 1; transform: scaleY(var(--F)) rotate(270deg) translateX(var(--R)) rotate(-270deg) scaleY(var(--FI)) scale(.72); }
+            99.9% { z-index: 1; transform: scaleY(var(--F)) rotate(360deg) translateX(var(--R)) rotate(-360deg) scaleY(var(--FI)) scale(.95); }
+            100%  { z-index: 3; transform: scaleY(var(--F)) rotate(360deg) translateX(var(--R)) rotate(-360deg) scaleY(var(--FI)) scale(.95); }
+        }
+        @keyframes lg-flip { to { transform: rotateY(360deg); } }
+        @keyframes lg-ring-pulse { 0%,100% { box-shadow: 0 0 12px rgba(250,204,21,.3), inset 0 0 12px rgba(250,204,21,.2); } 50% { box-shadow: 0 0 30px rgba(250,204,21,.7), inset 0 0 24px rgba(250,204,21,.45); } }
+
+        /* PEMENANG KELUAR: logo berhenti di kiri & kanan Santa, muncul dengan efek pop + cahaya */
+        #drawBox.draw-won .lg-arm, .pj-stage.pj-won .lg-arm {
+            transform: scaleY(var(--F)) rotate(var(--a0)) translateX(calc(var(--R) * .9)) rotate(calc(var(--a0) * -1)) scaleY(var(--FI)) scale(1.08); }
+        #drawBox.draw-won .lg-pop, .pj-stage.pj-won .lg-pop { animation: lg-pop .7s cubic-bezier(.2,1.6,.4,1) both, lg-float 3s ease-in-out .7s infinite; }
+        #drawBox.draw-won .lg-arm2 .lg-pop, .pj-stage.pj-won .lg-arm2 .lg-pop { animation-delay: .12s, .82s; }
+        #drawBox.draw-won .lg-face, .pj-stage.pj-won .lg-face { animation: lg-glow 1.6s ease-in-out .7s infinite; }
+        #drawBox.draw-won .lg-ring, .pj-stage.pj-won .lg-ring { opacity: .5; }
+        @keyframes lg-pop { 0% { transform: scale(.2) rotate(-200deg); opacity: 0; } 60% { transform: scale(1.3) rotate(10deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+        @keyframes lg-glow { 0%,100% { box-shadow: 0 0 10px rgba(250,204,21,.5), 0 6px 16px rgba(0,0,0,.35); } 50% { box-shadow: 0 0 30px rgba(250,204,21,1), 0 6px 16px rgba(0,0,0,.35); } }
+
+        /* Layar sempit: orbit sedikit lebih kecil */
+        @media (max-width: 420px) { .lg-orbit { --R: 104px; --S: 48px; } }
+        @media (prefers-reduced-motion: reduce) {
+            #drawBox.draw-spinning .lg-arm, .pj-stage.pj-rolling .lg-arm { animation-duration: 4s; }
+            #drawBox.draw-spinning .lg-coin, .pj-stage.pj-rolling .lg-coin { animation-duration: 2s; }
+        }
         /* Tab utama: jangan pakai justify-center saat overflow (memotong tab Daftar & Backup) */
         #mainTabs { justify-content: flex-start; scroll-padding-inline: 1rem; }
         #mainTabs { cursor: grab; scroll-behavior: smooth; }
@@ -3994,7 +4058,7 @@ var qrcode = function() {
                 <div class="flex-1 flex flex-col">
                     ${pjHeader('Undian Door Prize')}
                     <div class="pj-stage ${rolling ? 'pj-rolling' : (shown && !f ? 'pj-won' : '')} flex-1 flex flex-col items-center justify-center text-center px-[3vw]">
-                        <div id="pjChar" class="pj-santa" data-ch="santa">${SANTA_SVG}</div>
+                        <div class="lg-host-pj">${LOGO_ORBIT_HTML}<div id="pjChar" class="pj-santa" data-ch="santa">${SANTA_SVG}</div></div>
                         <div id="pjLabel" class="mt-[2vh] text-[3vh] font-black tracking-widest uppercase text-yellow-200">${label}</div>
                         <div id="pjName" class="${rolling ? 'text-[6vw] text-white' : (shown ? pjFit(w.name) + (f ? ' text-white/40 line-through' : ' text-yellow-300 pj-glow') : 'text-[4vw] text-white/80')} font-black leading-tight mt-[1vh] break-words max-w-full">${rolling ? '...' : shown ? escHTML(w.name) : 'Siap mengundi'}</div>
                         <div id="pjDetail" class="text-[2.8vh] font-bold text-red-100 mt-[1.5vh] min-h-[3.5vh]">
@@ -6835,6 +6899,15 @@ var qrcode = function() {
             }
         };
         const SANTA_SVG = `<svg viewBox="0 0 170 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g class="santa-idle"><g class="santa-sack"><path d="M14 132 C10 104 22 88 40 86 C58 88 70 104 66 132 C64 150 16 150 14 132 Z" fill="#a16207"/><path d="M22 122 C24 108 30 100 38 98" stroke="#ca8a04" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="28" y="74" width="13" height="13" rx="2" fill="#16a34a"/><rect x="33" y="74" width="3" height="13" fill="#facc15"/><rect x="40" y="70" width="12" height="15" rx="2" fill="#2563eb" transform="rotate(14 46 78)"/><path d="M30 88 Q40 82 52 88" stroke="#713f12" stroke-width="5" fill="none" stroke-linecap="round"/></g><ellipse cx="80" cy="164" rx="13" ry="6" fill="#111827"/><ellipse cx="114" cy="164" rx="13" ry="6" fill="#111827"/><ellipse cx="97" cy="124" rx="40" ry="38" fill="#dc2626"/><path d="M62 112 Q97 96 132 112" fill="none" stroke="#b91c1c" stroke-width="3" opacity=".5"/><rect x="93" y="90" width="8" height="58" rx="4" fill="#f8fafc"/><rect x="57" y="120" width="80" height="11" rx="3" fill="#1f2937"/><rect x="88" y="117" width="18" height="17" rx="3" fill="none" stroke="#facc15" stroke-width="3.5"/><rect x="56" y="148" width="82" height="11" rx="5.5" fill="#f8fafc"/><g class="santa-arm-l"><rect x="44" y="99" width="30" height="14" rx="7" fill="#dc2626"/><rect x="47" y="98" width="6" height="16" rx="3" fill="#f8fafc"/><circle cx="44" cy="106" r="8" fill="#1f2937"/></g><g class="santa-arm-r"><rect x="124" y="66" width="14" height="40" rx="7" fill="#dc2626"/><rect x="123" y="66" width="16" height="7" rx="3.5" fill="#f8fafc"/><circle cx="131" cy="61" r="8" fill="#1f2937"/></g><circle cx="97" cy="66" r="24" fill="#fcd9b8"/><circle cx="83" cy="70" r="5" fill="#fca5a5" opacity=".7"/><circle cx="111" cy="70" r="5" fill="#fca5a5" opacity=".7"/><g fill="#f8fafc"><circle cx="78" cy="80" r="12"/><circle cx="97" cy="88" r="15"/><circle cx="116" cy="80" r="12"/><circle cx="86" cy="96" r="10"/><circle cx="108" cy="96" r="10"/><circle cx="97" cy="102" r="8"/></g><ellipse cx="89" cy="77" rx="9" ry="4.5" fill="#e2e8f0"/><ellipse cx="105" cy="77" rx="9" ry="4.5" fill="#e2e8f0"/><circle cx="97" cy="72" r="4.5" fill="#f87171"/><ellipse cx="89" cy="62" rx="2.6" ry="3.2" fill="#1f2937"/><ellipse cx="105" cy="62" rx="2.6" ry="3.2" fill="#1f2937"/><path d="M84 55 Q89 52 93 55 M101 55 Q105 52 110 55" stroke="#e2e8f0" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M72 50 Q90 14 126 26 Q134 30 132 40 L120 50 Z" fill="#dc2626"/><circle cx="134" cy="40" r="7.5" fill="#f8fafc"/><rect x="70" y="44" width="54" height="12" rx="6" fill="#f8fafc"/></g></svg>`;
+        // Animasi logo GKPS & logo tema saat undian (mengorbit karakter, membalik seperti koin)
+        const LOGO_ORBIT_HTML = (() => {
+            const face = (src, cls) => `<div class="lg-face ${cls}"><img src="${src}" alt="" draggable="false" onerror="this.style.visibility='hidden'"></div>`;
+            const coin = (a, b) => `<div class="lg-pop"><div class="lg-coin">${face(a, 'lg-front')}${face(b, 'lg-back')}</div></div>`;
+            const G = 'LOGO-GKPS-ASLI-1.png', T = 'logo-tema-gkps.jpg';
+            return `<div class="lg-orbit" aria-hidden="true"><div class="lg-ring"></div>`
+                + `<div class="lg-arm lg-arm1">${coin(G, T)}</div>`
+                + `<div class="lg-arm lg-arm2">${coin(T, G)}</div></div>`;
+        })();
         const ANGEL_SVG = `<svg viewBox="0 0 170 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g class="santa-idle"><g class="ch-wing-l"><path d="M70 98 C44 66 14 72 14 106 C26 100 36 108 40 120 C50 112 60 112 68 118 Z" fill="#e0f2fe" stroke="#bae6fd" stroke-width="2"/><path d="M60 96 C44 84 30 84 22 94 M62 106 C48 98 36 100 30 108" stroke="#bae6fd" stroke-width="2.5" fill="none" stroke-linecap="round"/></g><g class="ch-wing-r"><path d="M100 98 C126 66 156 72 156 106 C144 100 134 108 130 120 C120 112 110 112 102 118 Z" fill="#e0f2fe" stroke="#bae6fd" stroke-width="2"/><path d="M110 96 C126 84 140 84 148 94 M108 106 C122 98 134 100 140 108" stroke="#bae6fd" stroke-width="2.5" fill="none" stroke-linecap="round"/></g><path d="M85 82 L54 160 Q85 170 116 160 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/><path d="M56 155 Q85 165 114 155" stroke="#facc15" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M85 96 L85 150" stroke="#e2e8f0" stroke-width="2"/><rect x="69" y="112" width="32" height="6" rx="3" fill="#facc15"/><g class="santa-arm-l"><rect x="48" y="98" width="30" height="13" rx="6.5" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/><rect x="28" y="101" width="22" height="5" rx="2" fill="#eab308"/><path d="M30 103.5 L14 92 L14 115 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.5" stroke-linejoin="round"/><circle cx="48" cy="104.5" r="6.5" fill="#fcd9b8"/></g><g class="santa-arm-r"><rect x="108" y="64" width="13" height="40" rx="6.5" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/><circle cx="114.5" cy="60" r="7" fill="#fcd9b8"/><path class="ch-twinkle" d="M114.5 34 L118 44 L128 45 L120 51 L123 61 L114.5 55 L106 61 L109 51 L101 45 L111 44 Z" fill="#fde047" stroke="#facc15" stroke-width="1.5" stroke-linejoin="round" transform="translate(0 -10)"/></g><circle cx="85" cy="66" r="20" fill="#fcd9b8"/><circle cx="73" cy="72" r="4.5" fill="#fca5a5" opacity=".7"/><circle cx="97" cy="72" r="4.5" fill="#fca5a5" opacity=".7"/><path d="M76 65 Q79.5 61.5 83 65 M87 65 Q90.5 61.5 94 65" stroke="#1f2937" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M79 75 Q85 81 91 75" stroke="#b45309" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M64 70 C58 40 112 40 106 70 C104 58 96 50 85 50 C74 50 66 58 64 70 Z" fill="#fcd34d"/><circle cx="65" cy="74" r="5" fill="#fcd34d"/><circle cx="105" cy="74" r="5" fill="#fcd34d"/><ellipse class="ch-halo" cx="85" cy="36" rx="18" ry="5" fill="none" stroke="#facc15" stroke-width="4"/></g></svg>`;
         const MAGI_SVG = `<svg viewBox="0 0 170 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g class="santa-idle"><path class="ch-twinkle" d="M146 14 L149 23 L158 24 L151 29 L153 38 L146 33 L139 38 L141 29 L134 24 L143 23 Z" fill="#fde047"/><ellipse cx="73" cy="164" rx="12" ry="5.5" fill="#78350f"/><ellipse cx="97" cy="164" rx="12" ry="5.5" fill="#78350f"/><path d="M85 80 L46 162 L124 162 Z" fill="#b91c1c"/><path d="M85 84 L60 160 Q85 166 110 160 Z" fill="#7c3aed"/><rect x="81" y="92" width="8" height="68" fill="#facc15"/><rect x="62" y="116" width="46" height="7" rx="3.5" fill="#f59e0b"/><circle cx="85" cy="119.5" r="3.5" fill="#dc2626"/><g class="santa-arm-l"><rect x="46" y="99" width="32" height="13" rx="6.5" fill="#7c3aed"/><rect x="49" y="98" width="5" height="15" rx="2" fill="#facc15"/><g class="santa-sack"><rect x="18" y="94" width="24" height="17" rx="2" fill="#eab308" stroke="#a16207" stroke-width="2"/><path d="M18 95 Q30 82 42 95 Z" fill="#facc15" stroke="#a16207" stroke-width="2" stroke-linejoin="round"/><circle cx="30" cy="103" r="3" fill="#dc2626"/><circle cx="22" cy="103" r="1.6" fill="#2563eb"/><circle cx="38" cy="103" r="1.6" fill="#16a34a"/></g><circle cx="45" cy="105.5" r="6.5" fill="#a16a3f"/></g><g class="santa-arm-r"><rect x="106" y="64" width="13" height="40" rx="6.5" fill="#7c3aed"/><rect x="105" y="64" width="15" height="6" rx="3" fill="#facc15"/><circle cx="112.5" cy="59" r="7" fill="#a16a3f"/></g><circle cx="85" cy="66" r="20" fill="#a16a3f"/><path d="M66 70 Q66 100 85 104 Q104 100 104 70 Q96 82 85 82 Q74 82 66 70 Z" fill="#3f2a1d"/><path d="M75 78 Q85 72 95 78 Q85 82 75 78 Z" fill="#3f2a1d"/><ellipse cx="78" cy="64" rx="2.6" ry="3.2" fill="#1f2937"/><ellipse cx="92" cy="64" rx="2.6" ry="3.2" fill="#1f2937"/><path d="M73 57 Q78 54 82 57 M88 57 Q92 54 97 57" stroke="#3f2a1d" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M64 54 L63 32 L72 43 L78 27 L85 40 L92 27 L98 43 L107 32 L106 54 Z" fill="#facc15" stroke="#ca8a04" stroke-width="2" stroke-linejoin="round"/><rect x="62" y="49" width="46" height="8" rx="3" fill="#eab308" stroke="#ca8a04" stroke-width="1.5"/><circle cx="72" cy="53" r="2.4" fill="#2563eb"/><circle cx="85" cy="53" r="2.8" fill="#dc2626"/><circle cx="98" cy="53" r="2.4" fill="#16a34a"/></g></svg>`;
         const SHEPHERD_SVG = `<svg viewBox="0 0 170 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g class="santa-idle"><g class="santa-sack"><rect x="25" y="146" width="4.5" height="16" rx="2" fill="#374151"/><rect x="43" y="146" width="4.5" height="16" rx="2" fill="#374151"/><g fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"><circle cx="26" cy="140" r="10"/><circle cx="38" cy="134" r="11"/><circle cx="50" cy="140" r="10"/><circle cx="38" cy="146" r="10"/><circle cx="25" cy="147" r="8"/><circle cx="50" cy="147" r="8"/></g><ellipse cx="15" cy="132" rx="8" ry="7" fill="#374151"/><ellipse cx="19" cy="126" rx="5.5" ry="2.5" fill="#374151" transform="rotate(-25 19 126)"/><circle cx="12" cy="131" r="1.5" fill="#ffffff"/></g><ellipse cx="74" cy="164" rx="12" ry="5.5" fill="#78350f"/><ellipse cx="98" cy="164" rx="12" ry="5.5" fill="#78350f"/><path d="M85 82 L57 160 Q85 167 113 160 Z" fill="#d6b48a"/><path d="M76 92 L68 160 M94 92 L102 160" stroke="#a16207" stroke-width="5" opacity=".45"/><path d="M64 120 Q85 127 106 120" stroke="#78350f" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M90 124 L88 138 M93 124 L94 137" stroke="#78350f" stroke-width="3" stroke-linecap="round"/><g class="santa-arm-l"><rect x="48" y="99" width="30" height="13" rx="6.5" fill="#d6b48a"/><circle cx="48" cy="105.5" r="6.5" fill="#d9a066"/></g><g class="ch-staff"><path d="M116 162 L116 36 Q116 18 102 18 Q90 18 90 30" stroke="#92400e" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="108" y="66" width="13" height="40" rx="6.5" fill="#d6b48a"/><circle cx="115" cy="66" r="7" fill="#d9a066"/></g><circle cx="85" cy="66" r="20" fill="#d9a066"/><path d="M68 72 Q71 94 85 96 Q99 94 102 72 Q94 82 85 82 Q76 82 68 72 Z" fill="#6b4423"/><ellipse cx="78" cy="64" rx="2.6" ry="3.2" fill="#1f2937"/><ellipse cx="92" cy="64" rx="2.6" ry="3.2" fill="#1f2937"/><path d="M79 80 Q85 84 91 80" stroke="#3f2a1d" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M61 74 C58 38 112 38 109 74 L106 96 L102 68 C98 56 72 56 68 68 L64 96 Z" fill="#e0f2fe" stroke="#bae6fd" stroke-width="1.5"/><path d="M65 82 L66 92 M105 82 L104 92" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/><rect x="63" y="52" width="44" height="7" rx="3.5" fill="#1e3a8a"/></g></svg>`;
@@ -7329,6 +7402,7 @@ var qrcode = function() {
                                 <div id="drawFx" class="draw-fx"></div>
                                 <div class="draw-stage">
                                     <div class="draw-rays"></div>
+                                    ${LOGO_ORBIT_HTML}
                                     <div id="drawSanta" class="draw-santa">
                                         <div id="drawChar" data-ch="santa">${SANTA_SVG}</div>
                                         <div class="draw-bubble">Ho Ho Ho! 🎉</div>
