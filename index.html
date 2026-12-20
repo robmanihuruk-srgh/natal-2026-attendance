@@ -2398,6 +2398,19 @@ var qrcode = function() {
 
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        /* ===== Grand Prize (khusus ASM) ===== */
+        .gp-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;background:#f1f5f9;border-radius:1rem;margin-bottom:1.25rem}
+        .gp-tab{padding:.75rem .5rem;border-radius:.8rem;font-weight:800;font-size:.875rem;color:#64748b;transition:all .2s}
+        .gp-tab:hover{color:#334155}
+        .gp-tab.on-door{background:#fff;color:#7e22ce;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+        .gp-tab.on-grand{background:linear-gradient(90deg,#f59e0b,#fde047);color:#451a03;box-shadow:0 4px 14px rgba(245,158,11,.35)}
+        .gp-chip{display:inline-flex;align-items:center;gap:3px;background:linear-gradient(90deg,#f59e0b,#fde047);color:#451a03;font-weight:900;border-radius:6px;padding:2px 6px;font-size:9px;letter-spacing:.04em;white-space:nowrap}
+        .gp-info{background:linear-gradient(135deg,#fffbeb,#fef3c7);border:2px solid #fcd34d;border-radius:1rem;padding:1rem;text-align:left;margin-bottom:1.5rem}
+        .gp-btn{background:linear-gradient(90deg,#d97706,#f59e0b)!important;box-shadow:0 10px 20px -6px rgba(217,119,6,.5)!important}
+        .gp-box{background:linear-gradient(135deg,#92400e,#d97706 55%,#f59e0b)!important;border-color:#fcd34d!important}
+        .gp-box #drawName{color:#fff!important;text-shadow:0 2px 10px rgba(69,26,3,.7)}
+        .gp-box #drawLabel{color:#fef3c7!important}
+
         /* ===== Animasi logo GKPS & logo tema saat undian ===== */
         .draw-santa { z-index: 2; }
         .lg-host-pj { position: relative; display: flex; justify-content: center; }
@@ -3772,7 +3785,7 @@ var qrcode = function() {
             if (box) {
                 box.classList.remove('draw-spinning', 'draw-won');
                 box.classList.add('hidden');
-                box.classList.remove('bg-gradient-to-br', 'from-purple-600', 'to-indigo-700', 'border-purple-400', 'animate-pulse-soft');
+                box.classList.remove('bg-gradient-to-br', 'from-purple-600', 'to-indigo-700', 'border-purple-400', 'animate-pulse-soft', 'gp-box');
                 box.classList.add('bg-slate-800', 'border-slate-700');
             }
             const nm = document.getElementById('drawName');
@@ -3782,7 +3795,7 @@ var qrcode = function() {
             const dt = document.getElementById('drawDetails');
             if (dt) dt.innerText = '-';
             const btn = document.getElementById('btnDraw');
-            if (btn && !state.drawSpinning) btn.innerHTML = '🎲 Acak Pemenang Sekarang';
+            if (btn && !state.drawSpinning) btn.innerHTML = isGrandMode() ? '🏆 Acak Pemenang Grand Prize' : '🎲 Acak Pemenang Sekarang';
         };
 
         window.openResetDraw = () => {
@@ -4052,7 +4065,7 @@ var qrcode = function() {
             const c = shown && !f ? prizeClaimOf(w.participantId) : null;
             const recent = activeWinners().slice(-7).reverse();
             const label = rolling ? `🎅 Mengundi${pj.rollPrize ? ': ' + escHTML(pj.rollPrize) : '...'}`
-                : shown ? `🏆 Pemenang${winnerPrizeName(w) ? ' ' + escHTML(winnerPrizeName(w)) : ' Door Prize'}` : '🎄 Door Prize Natal 2026';
+                : shown ? (isGrandWinner(w) ? `🏆 Grand Prize${winnerPrizeName(w) ? ' · ' + escHTML(winnerPrizeName(w)) : ''}` : `🏆 Pemenang${winnerPrizeName(w) ? ' ' + escHTML(winnerPrizeName(w)) : ' Door Prize'}`) : '🎄 Door Prize Natal 2026';
             return `
             <div class="h-full flex">
                 <div class="flex-1 flex flex-col">
@@ -4149,7 +4162,7 @@ var qrcode = function() {
                         ${show.map(w => { const c = prizeClaimOf(w.participantId); return `
                         <div class="rounded-2xl px-[1.2vw] py-[1.4vh] ${c ? 'bg-white/10' : 'bg-amber-400/20 ring-2 ring-amber-300'}">
                             <div class="${big ? 'text-[3.6vh]' : 'text-[2.6vh]'} font-black leading-tight truncate">${escHTML(w.name)}</div>
-                            <div class="${big ? 'text-[2.2vh]' : 'text-[1.7vh]'} font-bold text-red-100 truncate">${winnerPrizeName(w) ? '🎁 ' + escHTML(winnerPrizeName(w)) : 'Door Prize'} · PIN ${escHTML(w.pin || '-')}</div>
+                            <div class="${big ? 'text-[2.2vh]' : 'text-[1.7vh]'} font-bold text-red-100 truncate">${isGrandWinner(w) ? '🏆 GRAND · ' : ''}${winnerPrizeName(w) ? '🎁 ' + escHTML(winnerPrizeName(w)) : 'Door Prize'} · PIN ${escHTML(w.pin || '-')}</div>
                             <div class="${big ? 'text-[2vh]' : 'text-[1.6vh]'} font-black mt-[0.5vh] ${c ? 'text-emerald-300' : 'text-amber-200'}">${c ? '✓ Sudah diambil' : '⏳ Belum diambil'}</div>
                         </div>`; }).join('')}
                     </div>
@@ -4184,14 +4197,14 @@ var qrcode = function() {
         // ---- Animasi acak di layar proyektor
         const pjCharEl = () => pjEl('pjChar');
         const pjStopRoll = () => { clearInterval(state.pj.rollInt); state.pj.rollInt = null; state.pj.charCycle = charCycleStop(state.pj.charCycle, pjCharEl, false); };
-        const pjStartRoll = (prizeName) => {
+        const pjStartRoll = (prizeName, cls) => {
             const pj = state.pj;
             if (!pj.open) return;
             if (pj.auto || pj.view !== 'draw') pj.view = 'draw';
             pj.followUntil = Date.now() + 90000;
             pj.phase = 'rolling'; pj.rollStart = Date.now(); pj.rollPrize = prizeName || '';
             window.pjRender();
-            const pool = state.attendance.filter(a => !state.drawWinners.some(w => w.participantId === a.participantId)).map(a => a.name);
+            const pool = state.attendance.filter(a => !state.drawWinners.some(w => w.participantId === a.participantId) && (cls !== 'GRAND' || isASM(a))).map(a => a.name);
             const names = pool.length ? pool : state.participants.map(x => x.name);
             pjStopRoll();
             pj.charCycle = charCycleStart(pjCharEl, (c) => {
@@ -4256,7 +4269,7 @@ var qrcode = function() {
         db.ref('live/draw').on('value', s => {
             const v = s.val();
             if (!v || !state.pj.open || state.drawSpinning) return;
-            if (v.state === 'spinning' && Math.abs(Date.now() - (v.startedAt || 0)) < 60000 && state.pj.phase !== 'rolling') pjStartRoll(v.prizeName || '');
+            if (v.state === 'spinning' && Math.abs(Date.now() - (v.startedAt || 0)) < 60000 && state.pj.phase !== 'rolling') pjStartRoll(v.prizeName || '', v.cls);
         }, () => {});
 
         // Pintasan keyboard di layar proyektor
@@ -4662,6 +4675,69 @@ var qrcode = function() {
         const prizeForfeits = (id) => state.drawWinners.filter(w => w.prizeId === id && isForfeited(w));
         const prizeLeft = (pz) => Math.max(0, (parseInt(pz.qty, 10) || 0) - prizeWinners(pz.id).length);
         const winnerPrizeName = (w) => (w && (w.prizeName || ((prizeById(w.prizeId) || {}).name))) || '';
+
+        // ===================== GRAND PRIZE (KHUSUS ASM) =====================
+        // Hadiah bertanda grand: true di /prizes/{id} hanya diundi lewat mode "Grand Prize".
+        // Peserta Grand Prize: kategori ASM yang sudah hadir (Scan), dari kelas mana pun.
+        // GSM, Orang Tua & Tamu Undangan tidak ikut. Peserta yang sudah pernah menang tidak diundi lagi.
+        state.drawMode = 'door';
+        const isGrandMode = () => state.drawMode === 'grand';
+        const isGrandPrize = (pz) => !!(pz && pz.grand === true);
+        const isGrandWinner = (w) => !!w && isGrandPrize(prizeById(w.prizeId));
+        const catOf = (a) => {
+            let cat = a && a.category;
+            if (!cat && a) { const p = state.participants.find(x => x.id === a.participantId); cat = p && p.category; }
+            return String(cat || '').trim().toUpperCase();
+        };
+        const isASM = (a) => catOf(a) === 'ASM';
+        const modePrizeList = () => prizeList().filter(x => isGrandPrize(x) === isGrandMode());
+        const grandChipHTML = () => '<span class="gp-chip">🏆 GRAND PRIZE</span>';
+        const grandPool = () => state.attendance.filter(a => isASM(a) && !state.drawWinners.some(w => w.participantId === a.participantId));
+
+        window.drawModeBarHTML = () => {
+            const g = isGrandMode();
+            return `<div class="gp-tabs">
+                <button type="button" onclick="window.setDrawMode('door')" class="gp-tab ${g ? '' : 'on-door'}">🎁 Door Prize</button>
+                <button type="button" onclick="window.setDrawMode('grand')" class="gp-tab ${g ? 'on-grand' : ''}">🏆 Grand Prize <span style="font-size:10px">(khusus ASM)</span></button>
+            </div>`;
+        };
+        window.drawGrandInfoHTML = () => {
+            const total = state.attendance.filter(isASM).length;
+            const n = grandPool().length;
+            return `<div class="gp-info">
+                <div class="text-sm font-black text-amber-800">🏆 Undian Grand Prize — Khusus ASM</div>
+                <div class="text-[11px] text-slate-600 mt-1 font-medium">Yang diundi hanya peserta kategori <b>ASM</b> yang <b>sudah hadir (Scan)</b>, dari kelas mana pun. GSM, Orang Tua &amp; Tamu Undangan tidak ikut. Peserta yang sudah pernah menang undian tidak diundi lagi.</div>
+                <div class="flex flex-wrap gap-2 mt-2 text-[10px] font-bold">
+                    <span class="bg-white border border-amber-200 text-amber-800 px-2 py-1 rounded-lg">👦 ${total} ASM hadir</span>
+                    <span class="bg-white border border-amber-200 text-amber-800 px-2 py-1 rounded-lg">🎯 ${n} bisa diundi</span>
+                </div>
+            </div>`;
+        };
+        window.refreshDrawModeUI = () => {
+            if (state.tab !== 'draw') return;
+            const g = isGrandMode();
+            const bar = document.getElementById('drawModeBar'); if (bar) bar.innerHTML = window.drawModeBarHTML();
+            const cw = document.getElementById('drawClassWrap'); if (cw) cw.classList.toggle('hidden', g);
+            const gi = document.getElementById('drawGrandInfo');
+            if (gi) { gi.classList.toggle('hidden', !g); if (g) gi.innerHTML = window.drawGrandInfoHTML(); }
+            const t = document.getElementById('drawTitle'); if (t) t.innerText = g ? 'Grand Prize' : 'Door Prize';
+            const btn = document.getElementById('btnDraw');
+            if (btn) {
+                btn.classList.toggle('gp-btn', g);
+                if (!state.drawSpinning && !state.drawLocking) btn.innerHTML = g ? '🏆 Acak Pemenang Grand Prize' : '🎲 Acak Pemenang Sekarang';
+            }
+            if (window.refreshPrizePanel) window.refreshPrizePanel();
+        };
+        window.setDrawMode = (mode) => {
+            mode = mode === 'grand' ? 'grand' : 'door';
+            if (state.drawSpinning || state.drawLocking) {
+                if (state.drawMode !== mode) alert('⏳ Tunggu sampai pengacakan selesai.');
+                return;
+            }
+            state.drawMode = mode;
+            window.refreshDrawModeUI();
+        };
+        // ========================================================================
         const prizeTotals = () => {
             const total = state.prizes.reduce((a, x) => a + (parseInt(x.qty, 10) || 0), 0);
             const drawn = activeWinners().filter(w => w.prizeId && prizeById(w.prizeId)).length;
@@ -4671,25 +4747,30 @@ var qrcode = function() {
 
         // Hadiah yang dipilih di tab Undian (otomatis pindah ke hadiah berikutnya bila habis)
         const currentDrawPrize = () => {
-            const list = prizeList();
+            const list = modePrizeList();
             const cur = prizeById(state.drawPrizeId);
             if (cur && prizeLeft(cur) > 0) return cur;
             return list.find(x => prizeLeft(x) > 0) || null;
         };
 
         window.prizePanelHTML = () => {
-            const list = prizeList();
+            const list = modePrizeList();
+            const g = isGrandMode();
             if (!list.length) {
-                return `<div class="p-4 rounded-2xl border-2 border-dashed border-fuchsia-100 bg-fuchsia-50/50 text-left">
-                    <div class="text-xs font-bold text-fuchsia-700">🎁 Belum ada daftar hadiah door prize</div>
-                    <div class="text-[11px] text-slate-500 mt-1">Undian tetap bisa dijalankan tanpa nama hadiah.${isAdmin() ? '' : ' Admin dapat membuat daftar hadiah.'}</div>
+                return `<div class="p-4 rounded-2xl border-2 border-dashed ${g ? 'border-amber-200 bg-amber-50' : 'border-fuchsia-100 bg-fuchsia-50/50'} text-left">
+                    <div class="text-xs font-bold ${g ? 'text-amber-800' : 'text-fuchsia-700'}">${g ? '🏆 Belum ada hadiah Grand Prize' : (state.prizes.length ? '🎁 Belum ada hadiah door prize (selain Grand Prize)' : '🎁 Belum ada daftar hadiah door prize')}</div>
+                    <div class="text-[11px] text-slate-500 mt-1">${g ? 'Undian Grand Prize butuh minimal satu hadiah bertanda <b>Grand Prize</b>.' + (isAdmin() ? ' Tambahkan lewat tombol di bawah, lalu centang "Grand Prize".' : ' Minta admin menambahkannya.') : 'Undian tetap bisa dijalankan tanpa nama hadiah.' + (isAdmin() ? '' : ' Admin dapat membuat daftar hadiah.')}</div>
                     ${isAdmin() ? `<button onclick="window.openPrizesModal()" class="mt-3 text-xs font-bold text-white bg-fuchsia-700 hover:bg-fuchsia-800 px-4 py-2 rounded-xl shadow">➕ Buat Daftar Hadiah</button>` : ''}
                 </div>`;
             }
             const cur = currentDrawPrize();
-            const t = prizeTotals();
+            const t = (() => {
+                const total = list.reduce((a, x) => a + (parseInt(x.qty, 10) || 0), 0);
+                const drawn = list.reduce((a, x) => a + prizeWinners(x.id).length, 0);
+                return { total, drawn, left: Math.max(0, total - drawn), kinds: list.length };
+            })();
             return `
-                <label class="block text-xs font-bold text-slate-500 mb-2 ml-1">🎁 Hadiah yang Diundi</label>
+                <label class="block text-xs font-bold text-slate-500 mb-2 ml-1">${g ? '🏆 Hadiah Grand Prize yang Diundi' : '🎁 Hadiah yang Diundi'}</label>
                 <div class="relative">
                     <select id="drawPrize" onchange="state.drawPrizeId = this.value; window.refreshPrizePanel()" class="w-full p-4 bg-fuchsia-50 border-2 border-fuchsia-100 rounded-2xl font-bold text-fuchsia-800 focus:outline-none focus:border-fuchsia-300 appearance-none">
                         ${cur ? '' : '<option value="" selected disabled>Semua hadiah sudah habis diundi</option>'}
@@ -4711,6 +4792,8 @@ var qrcode = function() {
         window.refreshPrizePanel = () => {
             const el = document.getElementById('prizePanel');
             if (el && !state.drawSpinning) el.innerHTML = window.prizePanelHTML();
+            const gi = document.getElementById('drawGrandInfo');
+            if (gi && isGrandMode()) gi.innerHTML = window.drawGrandInfoHTML();
             const m = document.getElementById('prizesModal');
             if (m && !m.classList.contains('hidden')) window.renderPrizesModal(true);
         };
@@ -4741,6 +4824,10 @@ var qrcode = function() {
                             <input id="pmQty" type="number" min="1" step="1" placeholder="Jumlah" value="${ed ? escHTML(ed.qty) : '1'}" class="md:col-span-1 p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-fuchsia-400" title="Jumlah unit">
                             <input id="pmNote" type="text" maxlength="100" placeholder="Keterangan / sponsor (opsional)" value="${ed ? escHTML(ed.note || '') : ''}" class="md:col-span-2 p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-fuchsia-400">
                         </div>
+                        <label class="flex items-center gap-2 mt-2 rounded-xl border border-amber-200 bg-amber-50 cursor-pointer" style="padding:10px 12px">
+                            <input id="pmGrand" type="checkbox" class="w-4 h-4 accent-amber-600" ${ed && isGrandPrize(ed) ? 'checked' : ''}>
+                            <span class="text-xs font-bold text-amber-800">🏆 Grand Prize — hanya diundi untuk peserta ASM</span>
+                        </label>
                         <div id="pmError" class="hidden text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 mt-2"></div>
                         <div class="flex gap-2 mt-3">
                             ${ed ? `<button onclick="state.pmEditId = null; window.renderPrizesModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 bg-slate-100 hover:bg-slate-200">Batal</button>` : ''}
@@ -4749,8 +4836,8 @@ var qrcode = function() {
                         ${ed ? '' : `
                         <details class="mt-3">
                             <summary class="cursor-pointer text-[11px] font-bold text-fuchsia-700 select-none">📝 Tambah banyak sekaligus</summary>
-                            <p class="text-[10px] text-slate-500 mt-2">Satu hadiah per baris: <b>Nama hadiah, jumlah</b>. Jumlah boleh dikosongkan (dianggap 1).</p>
-                            <textarea id="pmBulk" rows="5" placeholder="Sepeda Gunung, 1&#10;Kipas Angin, 3&#10;Payung, 10" class="w-full mt-2 p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-fuchsia-400 font-mono"></textarea>
+                            <p class="text-[10px] text-slate-500 mt-2">Satu hadiah per baris: <b>Nama hadiah, jumlah</b>. Jumlah boleh dikosongkan (dianggap 1). Awali dengan <b>GP:</b> untuk hadiah Grand Prize (khusus ASM), contoh <b>GP: Sepeda, 1</b>.</p>
+                            <textarea id="pmBulk" rows="5" placeholder="GP: Sepeda Gunung, 1&#10;Kipas Angin, 3&#10;Payung, 10" class="w-full mt-2 p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:border-fuchsia-400 font-mono"></textarea>
                             <button id="pmBulkBtn" onclick="window.bulkAddPrizes()" class="mt-2 w-full py-2.5 rounded-xl text-xs font-bold text-fuchsia-700 bg-fuchsia-50 border border-fuchsia-200 hover:bg-fuchsia-100">➕ Tambahkan Semua</button>
                         </details>`}
                     </div>` : '';
@@ -4775,7 +4862,7 @@ var qrcode = function() {
                     <div class="flex items-start gap-3">
                         <div class="w-9 h-9 rounded-xl ${left > 0 ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-emerald-100 text-emerald-700'} font-black flex items-center justify-center text-sm shrink-0">${i + 1}</div>
                         <div class="flex-1 min-w-0">
-                            <div class="font-bold text-slate-800 text-sm leading-tight break-words">${escHTML(x.name)}</div>
+                            <div class="font-bold text-slate-800 text-sm leading-tight break-words">${isGrandPrize(x) ? grandChipHTML() + ' ' : ''}${escHTML(x.name)}</div>
                             ${x.note ? `<div class="text-[11px] text-slate-500 mt-0.5 break-words">${escHTML(x.note)}</div>` : ''}
                             <div class="flex flex-wrap gap-1 mt-1.5 text-[10px] font-bold">
                                 <span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md">Jumlah ${qty}</span>
@@ -4812,14 +4899,16 @@ var qrcode = function() {
             const name = $val('pmName').trim().replace(/\s+/g, ' ').slice(0, 100);
             const qty = parseQty($val('pmQty'));
             const note = $val('pmNote').trim().slice(0, 100);
+            const grand = !!(document.getElementById('pmGrand') || {}).checked;
             if (!name) { showErr('pmError', 'Isi nama hadiah.'); return; }
             if (!(qty >= 1 && qty <= 999)) { showErr('pmError', 'Jumlah harus angka 1 – 999.'); return; }
             const ed = state.pmEditId ? prizeById(state.pmEditId) : null;
             if (ed && qty < prizeWinners(ed.id).length) { showErr('pmError', `Sudah ada ${prizeWinners(ed.id).length} pemenang untuk hadiah ini, jumlah tidak boleh kurang dari itu.`); return; }
+            if (ed && isGrandPrize(ed) !== grand && (prizeWinners(ed.id).length + prizeForfeits(ed.id).length) > 0) { showErr('pmError', 'Hadiah ini sudah pernah diundi, jadi status Grand Prize-nya tidak bisa diubah. Reset undian dulu bila memang perlu.'); return; }
             const btn = document.getElementById('pmSaveBtn'); btn.disabled = true;
             try {
                 if (ed) {
-                    await db.ref('prizes/' + ed.id).update({ name, qty, note, updatedAt: Date.now(), updatedBy: state.user.email });
+                    await db.ref('prizes/' + ed.id).update({ name, qty, note, grand, updatedAt: Date.now(), updatedBy: state.user.email });
                     // Nama pada data pemenang ikut diperbarui
                     const upd = {};
                     const snap = await db.ref('drawWinners').once('value');
@@ -4828,7 +4917,7 @@ var qrcode = function() {
                 } else {
                     const id = db.ref('prizes').push().key;
                     const maxOrder = state.prizes.reduce((m, x) => Math.max(m, x.order || 0), 0);
-                    await db.ref('prizes/' + id).set({ id, name, qty, note, order: maxOrder + 1, createdAt: Date.now(), createdBy: state.user.email });
+                    await db.ref('prizes/' + id).set({ id, name, qty, note, grand, order: maxOrder + 1, createdAt: Date.now(), createdBy: state.user.email });
                 }
                 state.pmEditId = null;
                 window.renderPrizesModal();
@@ -4841,11 +4930,14 @@ var qrcode = function() {
             const rows = $val('pmBulk').split('\n').map(l => l.trim()).filter(Boolean);
             if (!rows.length) { showErr('pmError', 'Isi minimal satu baris.'); return; }
             const items = []; const bad = [];
-            rows.forEach((l, i) => {
+            rows.forEach((l0, i) => {
+                // Awalan "GP:" atau "Grand:" = hadiah Grand Prize (khusus ASM)
+                const mg = l0.match(/^(?:GP|GRAND)\s*[:\-]\s*/i);
+                const l = mg ? l0.slice(mg[0].length) : l0;
                 const m = l.match(/^(.*?)(?:[,;\t]\s*(\d+))?\s*$/);
                 const name = (m ? m[1] : l).trim().replace(/[,;]+$/, '').replace(/\s+/g, ' ').slice(0, 100);
                 const qty = m && m[2] ? parseInt(m[2], 10) : 1;
-                if (!name || !(qty >= 1 && qty <= 999)) bad.push(i + 1); else items.push({ name, qty });
+                if (!name || !(qty >= 1 && qty <= 999)) bad.push(i + 1); else items.push({ name, qty, grand: !!mg });
             });
             if (bad.length) { showErr('pmError', 'Baris tidak valid: ' + bad.join(', ') + '. Format: Nama hadiah, jumlah'); return; }
             const btn = document.getElementById('pmBulkBtn'); btn.disabled = true;
@@ -4854,7 +4946,7 @@ var qrcode = function() {
                 const upd = {};
                 items.forEach(it => {
                     const id = db.ref('prizes').push().key;
-                    upd[id] = { id, name: it.name, qty: it.qty, note: '', order: ++order, createdAt: Date.now(), createdBy: state.user.email };
+                    upd[id] = { id, name: it.name, qty: it.qty, note: '', grand: it.grand, order: ++order, createdAt: Date.now(), createdBy: state.user.email };
                 });
                 await db.ref('prizes').update(upd);
                 window.renderPrizesModal();
@@ -4919,7 +5011,7 @@ var qrcode = function() {
             }, 'Hangus: ' + w.name);
             beep('fail');
             // Undi ulang memakai hadiah yang sama
-            if (w.prizeId && prizeById(w.prizeId)) state.drawPrizeId = w.prizeId;
+            if (w.prizeId && prizeById(w.prizeId)) { state.drawPrizeId = w.prizeId; state.drawMode = isGrandPrize(prizeById(w.prizeId)) ? 'grand' : 'door'; window.refreshDrawModeUI(); }
             window.refreshPrizePanel();
             window.updateDrawActions();
             if (redraw) {
@@ -5360,7 +5452,7 @@ var qrcode = function() {
                             <div class="text-left min-w-0">
                                 <div class="font-bold text-sm leading-tight ${ff ? 'text-slate-400 line-through' : 'text-slate-800'}">${escHTML(w.name)}</div>
                                 <div class="text-[10px] text-slate-500 mt-1 font-semibold">${escHTML(w.classGrade)} • ${escHTML(w.sector)}</div>
-                                ${winnerPrizeName(w) ? `<div class="mt-1">${prizeChipHTML(winnerPrizeName(w))}</div>` : ''}
+                                ${winnerPrizeName(w) ? `<div class="mt-1 flex flex-wrap items-center gap-1">${isGrandWinner(w) ? grandChipHTML() : ''}${prizeChipHTML(winnerPrizeName(w))}</div>` : ''}
                                 ${ff ? `<div class="mt-1.5 flex flex-wrap items-center gap-1">
                                         <span class="text-[9px] font-bold text-white bg-red-600 px-1.5 py-0.5 rounded-md">❌ HANGUS</span>
                                         <span class="text-[9px] font-semibold text-red-600">${escHTML(ff.reason || '')} · ${escHTML(getTimeStr(ff.timestamp))}</span>
@@ -6949,9 +7041,11 @@ var qrcode = function() {
 
         const spinRun = () => {
             if (!can('draw')) { window.requirePerm('draw', () => {}, 'Undian Door Prize'); return false; }
-            const selectedClass = document.getElementById('drawClass').value;
-            const selOpt = drawOptByValue(selectedClass);
-            if (!selOpt || !drawClassEnabled(selOpt.key)) {
+            const grand = isGrandMode();
+            const gpTag = grand ? 'GRAND PRIZE · ' : '';
+            const selectedClass = grand ? 'GRAND' : document.getElementById('drawClass').value;
+            const selOpt = grand ? { key: 'grand', value: 'GRAND', label: 'Grand Prize (khusus ASM yang hadir)' } : drawOptByValue(selectedClass);
+            if (!grand && (!selOpt || !drawClassEnabled(selOpt.key))) {
                 alert('⛔ Pilihan kelas ini sedang dinonaktifkan.\nPilih kelas lain, atau minta admin mengaktifkannya.');
                 window.refreshDrawClassUI();
                 return false;
@@ -6959,11 +7053,16 @@ var qrcode = function() {
 
             // Hadiah yang diundi (bila daftar hadiah sudah dibuat)
             let drawPrize = null;
-            if (state.prizes.length) {
+            if (grand && !modePrizeList().length) {
+                alert('🏆 Belum ada hadiah Grand Prize.\n\nAdmin: buka "Kelola Daftar Hadiah", tambah hadiah, lalu centang "Grand Prize".');
+                window.refreshPrizePanel();
+                return false;
+            }
+            if (modePrizeList().length) {
                 const sel = document.getElementById('drawPrize');
                 drawPrize = prizeById(sel ? sel.value : state.drawPrizeId);
-                if (!drawPrize || prizeLeft(drawPrize) <= 0) {
-                    alert('🎁 Semua hadiah di daftar sudah habis diundi, atau belum ada hadiah yang dipilih.\nTambah hadiah / jumlahnya lewat "Kelola Daftar Hadiah".');
+                if (!drawPrize || prizeLeft(drawPrize) <= 0 || isGrandPrize(drawPrize) !== grand) {
+                    alert(`🎁 Semua hadiah ${grand ? 'Grand Prize' : 'door prize'} di daftar sudah habis diundi, atau belum ada hadiah yang dipilih.\nTambah hadiah / jumlahnya lewat "Kelola Daftar Hadiah".`);
                     window.refreshPrizePanel();
                     return false;
                 }
@@ -6972,7 +7071,10 @@ var qrcode = function() {
 
             let pool = state.attendance.filter(a => !state.drawWinners.some(w => w.participantId === a.participantId));
 
-            if (selectedClass === 'GSM') {
+            if (grand) {
+                // Grand Prize: hanya ASM yang hadir, dari kelas mana pun
+                pool = pool.filter(a => isASM(a));
+            } else if (selectedClass === 'GSM') {
                 // Undian khusus GSM: hanya GSM yang hadir (dari kelas mana pun)
                 pool = pool.filter(a => isGSM(a));
             } else {
@@ -6992,7 +7094,7 @@ var qrcode = function() {
             const btnDraw = document.getElementById('btnDraw');
 
             drawBox.classList.remove('hidden');
-            drawBox.classList.remove('bg-gradient-to-br', 'from-purple-600', 'to-indigo-700', 'border-purple-400', 'animate-pulse-soft');
+            drawBox.classList.remove('bg-gradient-to-br', 'from-purple-600', 'to-indigo-700', 'border-purple-400', 'animate-pulse-soft', 'gp-box');
             drawBox.classList.add('bg-slate-800', 'border-slate-700');
             drawName.classList.remove('text-yellow-300', 'line-through', 'opacity-60');
             drawName.classList.add('text-white');
@@ -7003,20 +7105,20 @@ var qrcode = function() {
             btnDraw.innerHTML = '🎅 Santa sedang mengacak...';
             state.drawSpinning = true;
             // Layar proyektor (di perangkat ini & perangkat lain) ikut mengacak
-            pjLive({ state: 'spinning', prizeName: drawPrize ? drawPrize.name : '', cls: selectedClass, startedAt: Date.now(), by: state.user ? state.user.email : '' });
-            if (state.pj.open && state.pj.phase !== 'rolling') pjStartRoll(drawPrize ? drawPrize.name : '');
+            pjLive({ state: 'spinning', prizeName: gpTag + (drawPrize ? drawPrize.name : ''), cls: selectedClass, startedAt: Date.now(), by: state.user ? state.user.email : '' });
+            if (state.pj.open && state.pj.phase !== 'rolling') pjStartRoll(gpTag + (drawPrize ? drawPrize.name : ''), selectedClass);
 
             const drawLabel = document.getElementById('drawLabel');
             drawFxClear(); drawMakeSnow();
             drawBox.classList.remove('draw-won');
             drawBox.classList.add('draw-spinning');
-            if (drawLabel) drawLabel.innerText = drawPrize ? '🎅 Mengundi: ' + drawPrize.name : '🎅 Santa sedang mengacak...';
+            if (drawLabel) drawLabel.innerText = drawPrize ? '🎅 Mengundi: ' + gpTag + drawPrize.name : '🎅 Santa sedang mengacak...';
             const prizeSel = document.getElementById('drawPrize'); if (prizeSel) prizeSel.disabled = true;
             drawGiftTimer = setInterval(drawSpawnGift, 170);
             drawCharCycle = charCycleStop(drawCharCycle, drawCharEl, false);
             drawCharCycle = charCycleStart(drawCharEl, (c) => {
                 if (!state.drawSpinning) return;
-                if (drawLabel) drawLabel.innerText = drawPrize ? c.emoji + ' Mengundi: ' + drawPrize.name : c.emoji + ' ' + c.name + ' sedang mengacak...';
+                if (drawLabel) drawLabel.innerText = drawPrize ? c.emoji + ' Mengundi: ' + gpTag + drawPrize.name : c.emoji + ' ' + c.name + ' sedang mengacak...';
                 btnDraw.innerHTML = c.emoji + ' ' + c.name + ' sedang mengacak...';
             });
 
@@ -7043,7 +7145,7 @@ var qrcode = function() {
                     drawCharCycle = charCycleStop(drawCharCycle, drawCharEl);
                     drawBox.classList.remove('draw-spinning');
                     drawBox.classList.add('draw-won');
-                    if (drawLabel) drawLabel.innerText = drawPrize ? '🏆 Pemenang ' + drawPrize.name : '🏆 Pemenang Door Prize';
+                    if (drawLabel) drawLabel.innerText = grand ? '🏆 Pemenang Grand Prize' + (drawPrize ? ': ' + drawPrize.name : '') : (drawPrize ? '🏆 Pemenang ' + drawPrize.name : '🏆 Pemenang Door Prize');
                     beep('success'); setTimeout(() => beep('success'), 160);
 
                     const winner = pool[Math.floor(Math.random() * pool.length)];
@@ -7054,12 +7156,13 @@ var qrcode = function() {
 
                     drawBox.classList.remove('bg-slate-800', 'border-slate-700');
                     drawBox.classList.add('bg-gradient-to-br', 'from-purple-600', 'to-indigo-700', 'border-purple-400', 'animate-pulse-soft');
+                    if (grand) drawBox.classList.add('gp-box');
 
                     drawName.innerText = winner.name;
                     drawName.classList.replace('text-white', 'text-yellow-300');
                     drawRestartAnim(drawName, 'name-win');
                     drawConfetti();
-                    drawDetails.innerHTML = `🎉 ${isGSM(winner) ? 'GSM · ' : ''}KELAS ${escHTML(String(winner.classGrade || '-').toUpperCase())} | ${escHTML(winner.sector)} 🎉<br><span class="inline-block mt-2 bg-purple-900 text-purple-200 px-3 py-1 rounded-lg border border-purple-500 font-mono text-xs tracking-widest">PIN TIKET: ${pin}</span>`;
+                    drawDetails.innerHTML = `🎉 ${grand ? 'ASM · ' : (isGSM(winner) ? 'GSM · ' : '')}KELAS ${escHTML(String(winner.classGrade || '-').toUpperCase())} | ${escHTML(winner.sector)} 🎉<br><span class="inline-block mt-2 bg-purple-900 text-purple-200 px-3 py-1 rounded-lg border border-purple-500 font-mono text-xs tracking-widest">PIN TIKET: ${pin}</span>`;
 
                     const winKey = db.ref('drawWinners').push().key;
                     offlineWrite('drawWinners', winKey, {
@@ -7380,10 +7483,13 @@ var qrcode = function() {
                         <div class="absolute -right-6 -top-6 w-32 h-32 bg-purple-50 rounded-full"></div>
                         <div class="relative z-10 max-w-xl mx-auto">
                             <div class="w-16 h-16 bg-purple-100 rounded-2xl flex items-center justify-center text-purple-600 text-3xl shadow-inner mx-auto mb-4">🎰</div>
-                            <h3 class="font-bold text-2xl text-slate-800 mb-1">Door Prize</h3>
+                            <h3 id="drawTitle" class="font-bold text-2xl text-slate-800 mb-1">${isGrandMode() ? 'Grand Prize' : 'Door Prize'}</h3>
                             <p class="text-[11px] text-slate-500 mb-4 font-medium">Acak pemenang dari peserta yang <b>sudah hadir (Scan)</b></p>
                             <button onclick="window.openProjector('draw')" class="mb-8 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 shadow-lg">📽️ Tampilkan di Layar Proyektor</button>
 
+                            <div id="drawModeBar">${window.drawModeBarHTML()}</div>
+                            <div id="drawGrandInfo" class="${isGrandMode() ? '' : 'hidden'}">${isGrandMode() ? window.drawGrandInfoHTML() : ''}</div>
+                            <div id="drawClassWrap" class="${isGrandMode() ? 'hidden' : ''}">
                             <div class="mb-6">
                                 <label class="block text-xs font-bold text-slate-500 mb-2 text-left ml-1">Filter Kelas Undian</label>
                                 <div class="relative">
@@ -7394,6 +7500,7 @@ var qrcode = function() {
                                 </div>
                             </div>
                             <div id="drawClassAdmin">${window.drawClassAdminHTML()}</div>
+                            </div>
                             <div id="prizePanel" class="mb-6 text-left">${window.prizePanelHTML()}</div>
 
                             <div id="drawBox" class="bg-slate-800 p-8 rounded-[2rem] mb-6 border-4 border-slate-700 shadow-2xl hidden relative overflow-hidden transition-all duration-500">
@@ -7415,8 +7522,8 @@ var qrcode = function() {
                             </div>
 
                             <div id="drawLockNote" class="hidden mb-3 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 animate-pulse"></div>
-                            <button id="btnDraw" onclick="window.spinDoorPrize()" class="w-full py-4 bg-purple-600 text-white font-bold rounded-2xl shadow-lg shadow-purple-200 hover:bg-purple-700 active:scale-95 transition-all flex justify-center items-center gap-2">
-                                🎲 Acak Pemenang Sekarang
+                            <button id="btnDraw" onclick="window.spinDoorPrize()" class="${isGrandMode() ? 'gp-btn ' : ''}w-full py-4 bg-purple-600 text-white font-bold rounded-2xl shadow-lg shadow-purple-200 hover:bg-purple-700 active:scale-95 transition-all flex justify-center items-center gap-2">
+                                ${isGrandMode() ? '🏆 Acak Pemenang Grand Prize' : '🎲 Acak Pemenang Sekarang'}
                             </button>
                         </div>
 
@@ -8166,19 +8273,19 @@ var qrcode = function() {
                 statTimeline().forEach(x => { csv += [x.label, x.n].map(csvCell).join(',') + '\n'; });
             } else if (type === 'hl') {
                 // Laporan per hadiah (untuk LPJ): satu baris per unit hadiah
-                csv += "No,Hadiah,Keterangan,Jumlah,Unit_Ke,Pemenang,Kelas,Sektor,PIN,Waktu_Menang,Status_Ambil,Waktu_Ambil\n";
+                csv += "No,Hadiah,Jenis,Keterangan,Jumlah,Unit_Ke,Pemenang,Kelas,Sektor,PIN,Waktu_Menang,Status_Ambil,Waktu_Ambil\n";
                 filename = "Laporan_Daftar_Hadiah_DoorPrize_Natal_2026.csv";
                 prizeList().forEach((x, i) => {
                     const qty = parseInt(x.qty, 10) || 0;
                     const wins = prizeWinners(x.id);
                     for (let u = 0; u < Math.max(qty, wins.length); u++) {
                         const w = wins[u]; const c = w && prizeClaimOf(w.participantId);
-                        csv += [i + 1, x.name, x.note || '', qty, u + 1, w ? w.name : '(belum diundi)', w ? w.classGrade || '-' : '', w ? w.sector || '-' : '', w ? w.pin || '-' : '',
+                        csv += [i + 1, x.name, isGrandPrize(x) ? 'Grand Prize (ASM)' : 'Door Prize', x.note || '', qty, u + 1, w ? w.name : '(belum diundi)', w ? w.classGrade || '-' : '', w ? w.sector || '-' : '', w ? w.pin || '-' : '',
                             w ? w.timestamp : '', w ? (c ? 'Sudah Diambil' : 'Belum Diambil') : '', c ? c.timestamp : ''].map(csvCell).join(',') + '\n';
                     }
                     prizeForfeits(x.id).forEach(w => {
                         const f = forfeitOf(w);
-                        csv += [i + 1, x.name, x.note || '', qty, '-', w.name, w.classGrade || '-', w.sector || '-', w.pin || '-', w.timestamp,
+                        csv += [i + 1, x.name, isGrandPrize(x) ? 'Grand Prize (ASM)' : 'Door Prize', x.note || '', qty, '-', w.name, w.classGrade || '-', w.sector || '-', w.pin || '-', w.timestamp,
                             'HANGUS: ' + ((f && f.reason) || ''), (f && f.timestamp) || ''].map(csvCell).join(',') + '\n';
                     });
                 });
